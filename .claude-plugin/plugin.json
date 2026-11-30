@@ -1,0 +1,21 @@
+{
+  "name": "groovio-delivery",
+  "version": "1.0.0",
+  "description": "From spec to merged code, in parallel, on your own machine: /init sets a project up in any language with a product doc as a Markdown folder or a Claude Doc; /route shows what is ready; /ship-change ships one OpenSpec change end to end (evidence and an independent review before archive); /ship-wave ships ready changes side by side in worktrees with one integrator, check slots keeping the machine usable; /fix, /design, /decide, /verify, /release, /business-analyst and /delivery-retro cover the rest; hooks keep the doc in sync.",
+  "author": {
+    "name": "Juraj Macák"
+  },
+  "homepage": "https://github.com/macakdev/Groovio-Delivery",
+  "repository": "https://github.com/macakdev/Groovio-Delivery",
+  "license": "MIT",
+  "keywords": [
+    "openspec",
+    "spec-driven",
+    "delivery",
+    "worktrees",
+    "parallel-agents",
+    "subagents",
+    "product-doc",
+    "i18n"
+  ]
+}

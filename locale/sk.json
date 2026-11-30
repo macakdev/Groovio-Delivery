@@ -1,0 +1,192 @@
+{
+  "lang": "sk",
+  "name": "Slovenčina",
+  "tabs": {
+    "map": "Mapa",
+    "inbox": "Inbox",
+    "inbox_archive": "Inbox archív",
+    "product": "Produkt",
+    "business_analysis": "Biznis analýza",
+    "requirements": "Požiadavky",
+    "architecture": "Architektúra",
+    "decisions": "Rozhodnutia",
+    "design": "Dizajn",
+    "delivery": "Delivery",
+    "protocol": "Protokol",
+    "tracker": "Tracker",
+    "briefs": "Zadania",
+    "tracker_archive": "Tracker archív",
+    "roadmap": "Roadmapa",
+    "knowledge": "Vedomosti",
+    "journal": "Denník"
+  },
+  "sections": {
+    "links": "Odkazy",
+    "tab_registry": "Taby",
+    "id_glossary": "Slovník ID",
+    "overview": "Prehľad",
+    "rationale": "Zdôvodnenie",
+    "screens": "Obrazovky",
+    "principles": "Zásady",
+    "gates": "Brány",
+    "checks": "Kontroly",
+    "verifications": "Overenia",
+    "releases": "Vydania",
+    "evidence": "Dôkazy",
+    "no_board": "Bez boardu",
+    "agent_decisions": "Rozhodnutia agenta",
+    "verification": "Overenie",
+    "for_claude_md": "Pre CLAUDE.md",
+    "deviations": "Odchýlky"
+  },
+  "canvas": {
+    "current": "Aktuálne",
+    "explore": "Prieskum",
+    "archive": "Archív"
+  },
+  "columns": {
+    "id": "ID",
+    "date": "Dátum",
+    "kind": "Typ",
+    "text": "Zmena",
+    "refs": "Odkazy",
+    "state": "Stav",
+    "change_id": "Change-id",
+    "requirement": "Požiadavka",
+    "priority": "Priorita",
+    "board": "Board",
+    "decision": "Rozhodnutie",
+    "supersedes": "Nahrádza",
+    "capability": "Capability",
+    "r": "R",
+    "depends_on": "Závisí od",
+    "commit": "Commit",
+    "wave": [
+      "Vlna",
+      "Poradie",
+      "Wave",
+      "Order"
+    ],
+    "boards": "Boardy",
+    "originally": "Pôvodne",
+    "build": "Build",
+    "changes": "Zmeny",
+    "fixes": "Opravy",
+    "note": "Poznámka",
+    "file": "Súbor",
+    "route": "Route",
+    "tab": "Tab",
+    "authority": "Autorita",
+    "valid_as_of": "Platí k",
+    "contents": "Čo tu je",
+    "what": "Čo to je"
+  },
+  "values": {
+    "tracker_state": {
+      "proposed": "návrh",
+      "in_progress": "v práci",
+      "at_gate": "čaká na bránu",
+      "archived": "archivované",
+      "rejected": "zamietnuté",
+      "paused": "pozastavené"
+    },
+    "inbox_kind": {
+      "change": "zmena",
+      "decision": "rozhodnutie",
+      "verify": "overenie",
+      "review": "kontrola"
+    },
+    "inbox_state": {
+      "new": "nové",
+      "taken": "prevzaté",
+      "to_review": "na kontrolu",
+      "done": "hotové",
+      "rejected": "zamietnuté"
+    },
+    "requirement_state": {
+      "proposed": "návrh",
+      "approved": "schválené",
+      "in_progress": "v práci",
+      "done": "hotové",
+      "deferred": "odložené"
+    },
+    "decision_state": {
+      "proposed": "navrhnuté",
+      "accepted": "prijaté",
+      "superseded": "nahradené"
+    },
+    "authority": {
+      "canonical": "kanonický",
+      "working": "pracovný",
+      "historical": "historický"
+    }
+  },
+  "brief": {
+    "scope": "Rozsah",
+    "out_of_scope": "Mimo rozsahu",
+    "done_when": [
+      "Hotové, keď",
+      "Hotové keď"
+    ],
+    "verification": "Overenie",
+    "decisions": "AD",
+    "boards": "Boardy"
+  },
+  "header": {
+    "authority": "Autorita",
+    "valid_as_of": "Platí k",
+    "for_agent": "Pre agenta",
+    "why": "Prečo",
+    "against_spec": "Voči špecifikácii",
+    "verified_on": "Overené k"
+  },
+  "terms": {
+    "no_board": "bez boardu",
+    "not_drawn": [
+      "nenakreslený",
+      "nenakreslená",
+      "chýba"
+    ],
+    "nothing_yet": "Zatiaľ nič.",
+    "after_archive": "po archive",
+    "from_cli": "Z CLI",
+    "not_run": [
+      "nespusten",
+      "neoveren",
+      "nebolo overen",
+      "neskontrolovan",
+      "preskočen"
+    ],
+    "resolved": [
+      "vyriešen",
+      "zodpovedan"
+    ],
+    "none": "–",
+    "range": "až"
+  },
+  "ui": {
+    "route.title": "## Route · zrkadlo {at}",
+    "route.ready": "Pripravené ({n}): {items}",
+    "route.nothing": "nič",
+    "route.parallel": "Paralelne:    {items} — capability, R a boardy sa neprekrývajú; súbory overí propose",
+    "route.no_brief": "Chýba zadanie: {id} — v {where} nemá zadanie; napíš ho alebo povedz „napíš zadanie pre {id}“",
+    "route.decision": "Čaká na teba: {id} → {rows}{extra} (/decide)",
+    "route.decision_board": "; chýba board {boards}",
+    "route.design": "Čaká na dizajn: {id} → {boards} (/design {id})",
+    "route.in_progress": "V práci:      {id}",
+    "route.gate": "Na bráne:     {id} ({state})",
+    "route.paused": "Pozastavené:  {id} ({state}) — router ho neponúka, kým ho neodblokuješ",
+    "route.design_ahead": "Dizajn vopred: {items} (/design ahead)",
+    "route.deps": "Čaká na závislosť: {n} zmien; kritická cesta {steps} krokov: {path}",
+    "route.levels": "Úrovne:       {items}",
+    "route.graph_error": "Chyba grafu:  {id} závisí od {deps}, ktoré nie je v Trackeri ani v archíve",
+    "route.verify": "Na overenie:  {items} (/verify)",
+    "route.drift": "Drift Inboxu: {row} → {id} (doc-push reconcile)",
+    "route.drift_archived": "{id} (archivovaná, riadok nie je hotové)",
+    "route.next_ship": "Návrh: /clear → /ship-change {id}",
+    "route.next_wave": "  alebo  /ship-wave --parallel {n}",
+    "route.next_decide": "Návrh: /decide — rozhodnutia odblokujú {items}",
+    "route.next_design": "Návrh: /design ahead",
+    "route.next_briefs": "Návrh: doplň zadania — {items}"
+  }
+}

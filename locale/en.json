@@ -1,0 +1,189 @@
+{
+  "lang": "en",
+  "name": "English",
+  "tabs": {
+    "map": "Map",
+    "inbox": "Inbox",
+    "inbox_archive": "Inbox archive",
+    "product": "Product",
+    "business_analysis": "Business analysis",
+    "requirements": "Requirements",
+    "architecture": "Architecture",
+    "decisions": "Decisions",
+    "design": "Design",
+    "delivery": "Delivery",
+    "protocol": "Protocol",
+    "tracker": "Tracker",
+    "briefs": "Briefs",
+    "tracker_archive": "Tracker archive",
+    "roadmap": "Roadmap",
+    "knowledge": "Knowledge",
+    "journal": "Journal"
+  },
+  "sections": {
+    "links": "Links",
+    "tab_registry": "Tabs",
+    "id_glossary": "ID glossary",
+    "overview": "Overview",
+    "rationale": "Rationale",
+    "screens": "Screens",
+    "principles": "Principles",
+    "gates": "Gates",
+    "checks": "Checks",
+    "verifications": "Verifications",
+    "releases": "Releases",
+    "evidence": "Evidence",
+    "no_board": "No board",
+    "agent_decisions": "Agent decisions",
+    "verification": "Verification",
+    "for_claude_md": "For CLAUDE.md",
+    "deviations": "Deviations"
+  },
+  "canvas": {
+    "current": "Current",
+    "explore": "Explore",
+    "archive": "Archive"
+  },
+  "columns": {
+    "id": "ID",
+    "date": "Date",
+    "kind": "Kind",
+    "text": "Item",
+    "refs": "Refs",
+    "state": [
+      "Status",
+      "State"
+    ],
+    "change_id": "Change-id",
+    "requirement": "Requirement",
+    "priority": "Priority",
+    "board": "Board",
+    "decision": "Decision",
+    "supersedes": "Supersedes",
+    "capability": "Capability",
+    "r": "R",
+    "depends_on": "Depends on",
+    "commit": "Commit",
+    "wave": [
+      "Wave",
+      "Order"
+    ],
+    "boards": "Boards",
+    "originally": "Originally",
+    "build": "Build",
+    "changes": "Changes",
+    "fixes": "Fixes",
+    "note": "Note",
+    "file": "File",
+    "route": "Route",
+    "tab": "Tab",
+    "authority": "Authority",
+    "valid_as_of": "Valid as of",
+    "contents": "Contents",
+    "what": "What it is"
+  },
+  "values": {
+    "tracker_state": {
+      "proposed": "proposed",
+      "in_progress": "in progress",
+      "at_gate": "waiting at gate",
+      "archived": "archived",
+      "rejected": "rejected",
+      "paused": "paused"
+    },
+    "inbox_kind": {
+      "change": "change",
+      "decision": "decision",
+      "verify": "verify",
+      "review": "review"
+    },
+    "inbox_state": {
+      "new": "new",
+      "taken": "taken",
+      "to_review": "to review",
+      "done": "done",
+      "rejected": "rejected"
+    },
+    "requirement_state": {
+      "proposed": "proposed",
+      "approved": "approved",
+      "in_progress": "in progress",
+      "done": "done",
+      "deferred": "deferred"
+    },
+    "decision_state": {
+      "proposed": "proposed",
+      "accepted": "accepted",
+      "superseded": "superseded"
+    },
+    "authority": {
+      "canonical": "canonical",
+      "working": "working",
+      "historical": "historical"
+    }
+  },
+  "brief": {
+    "scope": "Scope",
+    "out_of_scope": "Out of scope",
+    "done_when": "Done when",
+    "verification": "Verification",
+    "decisions": "AD",
+    "boards": "Boards"
+  },
+  "header": {
+    "authority": "Authority",
+    "valid_as_of": "Valid as of",
+    "for_agent": "For the agent",
+    "why": "Why",
+    "against_spec": "Against the spec",
+    "verified_on": "Verified on"
+  },
+  "terms": {
+    "no_board": "no board",
+    "not_drawn": [
+      "not drawn",
+      "missing",
+      "todo"
+    ],
+    "nothing_yet": "Nothing yet.",
+    "after_archive": "after archive",
+    "from_cli": "From CLI",
+    "not_run": [
+      "not run",
+      "not verified",
+      "open check",
+      "skipped"
+    ],
+    "resolved": [
+      "resolved",
+      "answered"
+    ],
+    "none": "–",
+    "range": "to"
+  },
+  "ui": {
+    "route.title": "## Route · mirror {at}",
+    "route.ready": "Ready ({n}): {items}",
+    "route.nothing": "nothing",
+    "route.parallel": "Parallel:     {items} — no shared capability, R or board; propose checks the files",
+    "route.no_brief": "No brief:     {id} — {where} has no brief for it; write one or say “write the brief for {id}”",
+    "route.decision": "Waiting on you: {id} → {rows}{extra} (/decide)",
+    "route.decision_board": "; board missing: {boards}",
+    "route.design": "Waiting on design: {id} → {boards} (/design {id})",
+    "route.in_progress": "In progress:  {id}",
+    "route.gate": "At a gate:    {id} ({state})",
+    "route.paused": "Paused:       {id} ({state}) — not offered until you unpark it",
+    "route.design_ahead": "Design ahead: {items} (/design ahead)",
+    "route.deps": "Waiting on a dependency: {n} changes; critical path {steps} steps: {path}",
+    "route.levels": "Levels:       {items}",
+    "route.graph_error": "Graph error:  {id} depends on {deps}, which is neither in the Tracker nor archived",
+    "route.verify": "To verify:    {items} (/verify)",
+    "route.drift": "Inbox drift:  {row} → {id} (doc-push reconcile)",
+    "route.drift_archived": "{id} (archived, the row is not done)",
+    "route.next_ship": "Next: /clear → /ship-change {id}",
+    "route.next_wave": "  or  /ship-wave --parallel {n}",
+    "route.next_decide": "Next: /decide — the decisions unblock {items}",
+    "route.next_design": "Next: /design ahead",
+    "route.next_briefs": "Next: write the briefs — {items}"
+  }
+}

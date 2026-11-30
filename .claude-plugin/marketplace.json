@@ -1,0 +1,12 @@
+{
+  "name": "groovio",
+  "description": "groovio-delivery: spec-to-merged delivery for Claude Code",
+  "owner": { "name": "Juraj Macák" },
+  "plugins": [
+    {
+      "name": "groovio-delivery",
+      "source": "./",
+      "description": "From spec to merged code, in parallel, on your own machine: route, ship one change or a wave in worktrees, any language, Markdown or Claude Doc product doc"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+"""scripts/usage.py: worker cost per change and the 5-hour peak, from transcripts."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(HERE, '..', 'scripts', 'usage.py')
+
+
+def call(ts, model, mid, cr=0, cw=0, inp=0, out=0):
+    return json.dumps({'type': 'assistant', 'timestamp': ts, 'requestId': 'r' + mid,
+                       'message': {'id': mid, 'model': model,
+                                   'usage': {'input_tokens': inp, 'cache_read_input_tokens': cr,
+                                             'cache_creation_input_tokens': cw, 'output_tokens': out}}})
+
+
+class Usage(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='usage-')
+        self.repo = os.path.join(self.tmp, 'proj')
+        os.makedirs(self.repo)
+        enc = ''.join(c if c.isalnum() else '-' for c in os.path.realpath(self.repo))
+        self.pdir = os.path.join(self.tmp, 'projects')
+        sess = os.path.join(self.pdir, enc, 's1')
+        os.makedirs(os.path.join(sess, 'subagents'))
+        # the integrator: one call, written twice (a transcript repeats a call per content block)
+        line = call('2026-11-20T08:00:00Z', 'claude-opus-5-5', 'm0', inp=1000)
+        # Claude Code's price of the whole session (subagents included): the last cost-state wins.
+        # Weight of all its calls is 4_102_499 (the old worker's call included), so 1e-5 USD per unit.
+        cost = [json.dumps({'type': 'cost-state', 'totalCostUSD': usd}) for usd in (1.0, 41.02499)]
+        self.write(os.path.join(self.pdir, enc, 's1.jsonl'), [line, line] + cost)
+        # propose worker (opus) and apply worker (sonnet) of add-x; a reviewer; one call before --since
+        self.agent(sess, 'a1', {'agentType': 'groovio-delivery:ship-worker', 'description': 'ship add-x'},
+                   [call('2026-11-20T09:00:00Z', 'claude-opus-5-5', 'm1', cr=10_000_000),
+                    call('2026-11-20T09:01:00Z', 'claude-opus-5-5', 'm2', inp=100_000)])
+        self.agent(sess, 'a2', {'agentType': 'groovio-delivery:ship-worker', 'description': 'ship add-x apply'},
+                   [call('2026-11-20T10:00:00Z', 'claude-sonnet-5-5', 'm3', out=1_000_000)])
+        self.agent(sess, 'a3', {'agentType': 'groovio-delivery:ship-reviewer', 'description': 'review add-x'},
+                   [call('2026-11-20T11:00:00Z', 'claude-opus-5-5', 'm4', inp=500)])
+        self.agent(sess, 'a4', {'agentType': 'groovio-delivery:ship-worker', 'description': 'ship add-old'},
+                   [call('2026-11-01T09:00:00Z', 'claude-opus-5-5', 'm5', inp=999)])
+        # a worktree session of the same project counts for the day totals
+        wt = os.path.join(self.pdir, enc + '--claude-worktrees-add-x')
+        os.makedirs(wt)
+        self.write(os.path.join(wt, 's2.jsonl'), [call('2026-11-20T23:00:00Z', 'claude-haiku-5-5', 'm6', inp=1000)])
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def write(self, path, lines):
+        with open(path, 'w') as fh:
+            fh.write('\n'.join(lines) + '\n')
+
+    def agent(self, sess, name, meta, lines):
+        self.write(os.path.join(sess, 'subagents', f'agent-{name}.jsonl'), lines)
+        with open(os.path.join(sess, 'subagents', f'agent-{name}.meta.json'), 'w') as fh:
+            json.dump(meta, fh)
+
+    def run_json(self):
+        p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', self.repo, '--since', '2026-11-15',
+                            '--projects-dir', self.pdir, '--json'], capture_output=True, text=True, check=True,
+                           env=dict(os.environ, TZ='UTC'))
+        return json.loads(p.stdout)
+
+    def test_workers_per_change(self):
+        o = self.run_json()
+        self.assertEqual(set(o['changes']), {'add-x'})       # the reviewer and the old worker are not counted
+        c = o['changes']['add-x']
+        self.assertEqual(c['workers'], 2)
+        self.assertEqual(c['models'], {'opus': 1, 'sonnet': 1})
+        self.assertEqual(c['calls'], 3)
+        self.assertEqual(c['endctx'], 100_000)               # the propose worker's last call
+        # opus: 0.1 * 10M + 100k; sonnet: 0.6 * 5 * 1M
+        self.assertAlmostEqual(c['w'], 1_000_000 + 100_000 + 3_000_000)
+        self.assertAlmostEqual(c['usd'], 41.0)
+
+    def test_days_and_peak(self):
+        d = self.run_json()['days']
+        total = 1000 + 1_100_000 + 3_000_000 + 500 + 0.2 * 1000   # the integrator's duplicate line counts once
+        self.assertEqual(len(d), 1)
+        day = next(iter(d.values()))
+        self.assertAlmostEqual(day['weight'], total)
+        # 08:00–11:00 fall in one 5-hour window; 23:00 does not
+        self.assertAlmostEqual(day['peak5h'], total - 200)
+        self.assertAlmostEqual(day['usd'], (total - 200) * 1e-5)  # the worktree session has no cost-state
+
+    def test_text_output(self):
+        p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', self.repo, '--since', '2026-11-15',
+                            '--projects-dir', self.pdir], capture_output=True, text=True, check=True)
+        self.assertIn('add-x', p.stdout)
+        self.assertIn('opus×1 sonnet×1', p.stdout)
+        self.assertIn('1 changes, average 4.1 weight, $41.0 per change', p.stdout)
+
+
+class Window(unittest.TestCase):
+    """--window: the last N hours across every project of the account, against --budget."""
+
+    def setUp(self):
+        import datetime as dt
+        self.tmp = tempfile.mkdtemp(prefix='usage-w-')
+        now = dt.datetime.now(dt.timezone.utc)
+        iso = lambda h: (now - dt.timedelta(hours=h)).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        for proj, sid, lines in (
+                # two projects: the limit is per account. Opus input 1M = weight 1M; cost-state makes 1 USD per 1M.
+                ('-a', 's1', [call(iso(1), 'claude-opus-5-5', 'm1', inp=1_000_000),
+                              call(iso(7), 'claude-opus-5-5', 'm2', inp=1_000_000),   # outside 5 h
+                              json.dumps({'type': 'cost-state', 'totalCostUSD': 2.0})]),
+                ('-b', 's2', [call(iso(2), 'claude-opus-5-5', 'm3', inp=3_000_000),
+                              json.dumps({'type': 'cost-state', 'totalCostUSD': 3.0})])):
+            os.makedirs(os.path.join(self.tmp, proj))
+            with open(os.path.join(self.tmp, proj, sid + '.jsonl'), 'w') as fh:
+                fh.write('\n'.join(lines) + '\n')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def run_window(self, *extra):
+        return subprocess.run([sys.executable, '-I', SCRIPT, '--projects-dir', self.tmp, '--window', *extra],
+                              capture_output=True, text=True)
+
+    def test_sum_across_projects(self):
+        p = self.run_window()
+        self.assertEqual(p.returncode, 0)
+        self.assertIn('window 5 h: $4.0, weight 4.0M', p.stdout)
+
+    def test_budget(self):
+        ok = self.run_window('--budget', '10')
+        self.assertEqual(ok.returncode, 0)
+        self.assertIn('$4.0 of $10 budget (40 %) — ok', ok.stdout)
+        over = self.run_window('--budget', '4')
+        self.assertEqual(over.returncode, 1)
+        self.assertIn('— over', over.stdout)
+
+    def test_custom_hours(self):
+        self.assertIn('window 8 h: $5.0, weight 5.0M', self.run_window('8').stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()

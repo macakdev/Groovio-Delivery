@@ -1,0 +1,10 @@
+tests/.tmp/
+evals/results/
+__pycache__/
+.DS_Store
+docs/
+# local Claude Code state of a contributor's checkout (.claude/CLAUDE.md is tracked)
+.claude/settings.local.json
+.claude/worktrees/
+.claude/ship/
+.claude/.doc-push-pending
