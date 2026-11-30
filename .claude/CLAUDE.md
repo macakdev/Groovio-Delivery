@@ -15,6 +15,7 @@ python3 -I tests/test_doc_scripts.py                # snapshot hook, mirror, pac
 python3 -I tests/test_usage.py                      # worker cost per change, 5-hour peaks (usage.py)
 tests/test-hooks.sh                                 # hooks, check slots, ship-check, reaper, preflight (tests/.tmp, rebuilt each run)
 python3 -I scripts/language.py check                # every locale file against locale/en.json
+python3 -I .github/privacy-check.py --all           # no home paths, e-mails, tokens (hooks: --install-hooks)
 claude plugin validate .                            # manifest and components
 python3 -I evals/build.py                           # regenerate evals/<group>/<case>/ from the table in build.py
 RUNS=1 evals/run.sh claude-opus-5-5                 # eval suite on a model; costs real money ($10–20 at 3 runs), ask first

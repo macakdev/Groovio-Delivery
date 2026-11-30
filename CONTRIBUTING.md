@@ -54,6 +54,8 @@ tests/test-hooks.sh
 claude plugin validate .
 ```
 
+**Personal data.** `python3 -I .github/privacy-check.py --install-hooks` installs a pre-commit and a commit-msg hook that refuse home paths, e-mail addresses (other than example and GitHub noreply ones), tokens and private keys. CI runs the same check on every file. Your own extra patterns (names, hosts) can go in `docs/owner/private-patterns.txt`; `docs/` is git-ignored.
+
 A new script command gets a test in the matching file (most go into `tests/test_doc_scripts.py`). Fixtures are fictional. Never commit real project data.
 
 **Evals** (`evals/run.sh <model>`) call a real model and cost money ($10–20 for a full run). Run them when you change a skill's `description` or `when_to_use`, or a lane's procedure, and say in the PR which cases you ran and on which model. `evals/build.py` generates the cases; never edit a generated `case.yaml` by hand, and rerun `build.py` after a version bump.
