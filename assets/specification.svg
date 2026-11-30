@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-label="Specification. Intent: one product doc in your language, read by scripts. Routing: only what is truly ready is started. Parallel: worktrees and check slots; 8 unqueued workers pushed load to 185 on 14 cores. Quality: seen before archived, with screenshots and a fresh reviewer. Context: about 2 thousand characters instead of 200 thousand and more. Cost: dollars per change measured, with a budget check before every spawn.">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#15406A" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="760" fill="#0B2E4F"/>
+  <rect width="1280" height="760" fill="url(#grid)"/>
+  <text x="64" y="80" font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" font-weight="600" letter-spacing="2" fill="#FFD23F">SPECIFICATION</text>
+  <text x="1216" y="80" text-anchor="end" font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1" fill="#A9C3DC">GROOVIO DELIVERY · REV 1.0.0</text>
+
+  <g transform="translate(64 112)">
+    <rect x="0" y="0" width="1152" height="600" fill="#0B2E4F" stroke="#EAF2FA" stroke-width="2"/>
+    <g stroke="#4E7AA3" stroke-width="1"><path d="M576 0 V600"/><path d="M0 200 H1152"/><path d="M0 400 H1152"/></g>
+
+    <g font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1" fill="#A9C3DC">
+      <text x="32" y="44">01 · INTENT</text><text x="608" y="44">02 · ROUTING</text>
+      <text x="32" y="244">03 · PARALLEL</text><text x="608" y="244">04 · QUALITY</text>
+      <text x="32" y="444">05 · CONTEXT</text><text x="608" y="444">06 · COST</text>
+    </g>
+    <g font-family="IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#EAF2FA">
+      <text x="32" y="86">One product doc, in your language</text><text x="608" y="86">Only what is truly ready</text>
+      <text x="32" y="286">Worktrees and check slots</text><text x="608" y="286">Seen before archived</text>
+      <text x="32" y="486">~2k characters, not 200k+</text><text x="608" y="486">Dollars per change, measured</text>
+    </g>
+    <g font-family="IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="17" fill="#C6D8EA">
+      <text x="32" y="126">Requirements, decisions, Tracker and briefs,</text>
+      <text x="32" y="152">read by scripts, not by the model.</text>
+      <text x="608" y="126">No brief, an open decision or a missing design:</text>
+      <text x="608" y="152">the change is never started.</text>
+      <text x="32" y="326">8 unqueued workers pushed load to 185 on 14 cores.</text>
+      <text x="32" y="352">The queue keeps the machine usable.</text>
+      <text x="608" y="326">Screenshots the agent looked at, and a reviewer</text>
+      <text x="608" y="352">in a fresh context, before every archive.</text>
+      <text x="32" y="526">A Markdown snapshot of the doc and a 5–9 kB</text>
+      <text x="32" y="552">context pack per change.</text>
+      <text x="608" y="526">Cost per worker from Claude Code's own logs,</text>
+      <text x="608" y="552">a budget check before every spawn.</text>
+    </g>
+  </g>
+</svg>

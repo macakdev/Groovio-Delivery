@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Groovio Delivery: the delivery line for Claude Code. The product doc feeds the router; three workers build in parallel worktrees; the integrator checks each change in a slot, looks at the evidence, reviews it and merges it into main.">
+  <defs>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 H0 V40" fill="none" stroke="#15406A" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="640" fill="#0B2E4F"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+  <rect x="24" y="24" width="1232" height="592" fill="none" stroke="#EAF2FA" stroke-width="2"/>
+
+  <g transform="translate(64 56)">
+    <rect x="0" y="0" width="64" height="64" rx="9" fill="#0B2E4F" stroke="#EAF2FA" stroke-width="1.5"/>
+    <g transform="scale(0.889)">
+      <path d="M52 23 C48.5 17 43 14 36 14 C23.5 14 16 23 16 36 C16 49 23.5 58 36 58 C47 58 54 51 54 40 H38" stroke="#EAF2FA" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <circle cx="16" cy="36" r="4.5" fill="#0B2E4F" stroke="#EAF2FA" stroke-width="2.6"/>
+      <circle cx="36" cy="58" r="4.5" fill="#0B2E4F" stroke="#EAF2FA" stroke-width="2.6"/>
+      <circle cx="38" cy="40" r="5.5" fill="#FFD23F"/>
+    </g>
+  </g>
+  <text x="148" y="90" font-family="IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#EAF2FA">Groovio Delivery</text>
+  <text x="148" y="114" font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" letter-spacing="1" fill="#A9C3DC">CLAUDE CODE PLUGIN · SHEET 1/1 · REV 1.0.0</text>
+
+  <g font-family="IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif" fill="#EAF2FA" font-weight="700" font-size="54">
+    <text x="64" y="212">The delivery line for</text>
+    <text x="64" y="274">Claude Code.</text>
+  </g>
+  <g font-family="IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif" fill="#C6D8EA" font-size="20">
+    <text x="64" y="318">Specified with OpenSpec. Built in parallel worktrees.</text>
+    <text x="64" y="346">Checked in a queue, seen, reviewed, merged one by one.</text>
+  </g>
+
+  <g transform="translate(900 148)">
+    <rect x="0" y="0" width="316" height="132" fill="#0B2E4F" stroke="#4E7AA3" stroke-width="1"/>
+    <g font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" fill="#A9C3DC">
+      <text x="20" y="34">LICENSE</text><text x="120" y="34" fill="#EAF2FA">MIT</text>
+      <text x="20" y="60">LANG</text><text x="120" y="60" fill="#EAF2FA">any</text>
+      <text x="20" y="86">DOC</text><text x="120" y="86" fill="#EAF2FA">markdown | claude doc</text>
+      <text x="20" y="112">PUSHES</text><text x="120" y="112" fill="#FFD23F">never</text>
+    </g>
+  </g>
+
+  <g transform="translate(64 392)">
+    <g fill="#0B2E4F" stroke="#EAF2FA" stroke-width="2">
+      <rect x="0" y="55" width="150" height="70"/>
+      <rect x="210" y="55" width="130" height="70"/>
+      <rect x="420" y="0" width="230" height="44"/>
+      <rect x="420" y="68" width="230" height="44"/>
+      <rect x="420" y="146" width="230" height="44"/>
+      <rect x="740" y="40" width="200" height="100"/>
+    </g>
+    <g fill="none" stroke="#EAF2FA" stroke-width="2">
+      <path d="M150 90 H210"/>
+      <path d="M340 90 H380 M380 22 V168 M380 22 H420 M380 90 H420 M380 168 H420"/>
+      <path d="M650 22 H690 M650 90 H690 M650 168 H690 M690 22 V168 M690 90 H740"/>
+    </g>
+    <path d="M940 90 H1124" stroke="#FFD23F" stroke-width="6"/>
+    <circle cx="1124" cy="90" r="9" fill="#FFD23F"/>
+    <g stroke="#6FD3F7" stroke-width="1" stroke-dasharray="4 4" fill="none">
+      <path d="M420 200 H650"/><path d="M740 152 H940"/>
+    </g>
+    <g font-family="IBM Plex Sans, Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700" font-size="16" fill="#EAF2FA" text-anchor="middle">
+      <text x="75" y="88">product doc</text>
+      <text x="275" y="88">/route</text>
+      <text x="535" y="27">worker · add-export</text>
+      <text x="535" y="95">worker · add-sync</text>
+      <text x="535" y="173">worker · add-themes</text>
+      <text x="840" y="78">integrator</text>
+      <text x="1050" y="76" fill="#FFD23F">main</text>
+    </g>
+    <g font-family="IBM Plex Mono, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" fill="#A9C3DC" text-anchor="middle">
+      <text x="75" y="108">briefs · tracker</text>
+      <text x="275" y="108">ready · wave</text>
+      <text x="840" y="100">rebase · checks</text>
+      <text x="840" y="120">evidence · review</text>
+      <text x="535" y="214" fill="#6FD3F7">own worktree · 5–9 kB pack</text>
+      <text x="840" y="168" fill="#6FD3F7">heavy checks: slot 1/1</text>
+    </g>
+  </g>
+</svg>

@@ -1,6 +1,8 @@
 <div align="center">
 
-# groovio-delivery
+<img src="assets/hero.svg" width="100%" alt="Groovio Delivery, the delivery line for Claude Code: the product doc feeds the router, three workers build in parallel worktrees, the integrator checks, reviews and merges each change into main.">
+
+# Groovio Delivery
 
 **From spec to merged code, in parallel, on your own machine.**
 
@@ -37,6 +39,8 @@ Coding agents write code well. Delivery is where they get stuck:
 | The agent's work ends at a PR, and a human integrates it. | The **integrator** rebases, runs the full checks, archives the spec and fast-forwards your base branch, one change at a time. |
 | You learn what it cost from the bill. | `usage.py` shows the **cost per change** and a budget check runs before every worker is spawned. |
 | Spec, tickets and code drift apart. | The product doc is the source of intent, and every merge writes the state back to it. |
+
+<p align="center"><img src="assets/specification.svg" width="100%" alt="Specification: one product doc in your language, read by scripts; only truly ready changes start; worktrees and check slots keep the machine usable; seen before archived; about 2k characters of context instead of 200k and more; dollars per change, measured."></p>
 
 ## Numbers from real runs
 
