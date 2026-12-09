@@ -2,6 +2,15 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.0.1 — 2026-12-09
+
+The business-analysis critic grades by consequence and shows what it checked. In its first two real runs `ba-critic` raised 11 major and 14 minor findings and no blocker. Yet several of those findings would have made the owner act on the wrong thing: a kill criterion that measured another event, a proposal that froze the feature it was meant to improve, a monthly-revenue goal on a one-time licence. One run made 5 calls in about a minute and could not have opened the sources it is told to check.
+
+- **Severity by what the user would do.** A blocker is a finding that would make the user build, gate, cut, freeze or stop the wrong thing. The section lists examples, adds "when unsure, the higher grade" and defines the three verdicts.
+- **"Checked" section.** Every source the critic opened is listed with ✓, ✗ or ⚠, at least those behind the top 3 proposals. A proposal with no checked source cannot "hold".
+- **`model: opus`** for the critic: it no longer runs on whatever model the main session uses.
+- **`business-analyst`** spawns the critic once more when the critique checked no sources. It never leaves a blocker open quietly, asks before writing a report the critic says does not hold, and reports blockers and their outcome in chat.
+
 ## 1.0.0 — 2026-11-30
 
 The first public release: the plugin works for anyone, in any language, with or without claude.ai.

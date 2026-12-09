@@ -75,7 +75,7 @@ existing product → business-analyst → the user (/decide) → doc-sync captur
    - AI features: cost per active user per month = Σ (uses × cost per use); price above it; limits or credits, routing, caching, on-device where possible. AI apps earn more per payer but churn faster: an AI-led tier needs a retention mechanism.
    - Tiers: `Tier | For whom | Includes (F-IDs) | Price | Limit / value metric`; the final price is an AD for the user.
    - Rank proposals by (Impact × Confidence) ÷ Effort: Impact 3 = a "game-changer" outcome on the lever closest to the top outcome, 2 = underserved on a secondary lever or parity that blocks sales, 1 = the rest; Confidence 0.5 / 0.8 / 1.0; Effort S 1, M 2, L 4; ties → the more reversible first. Order dependencies (instrumentation before data-driven decisions, paywall infrastructure before any GATE). IDs `BA-NN`: the next free number in this doc (search the snapshot for `BA-`), never reused.
-9. **Critic (mandatory).** Write the draft to `<run>/draft.md`, then spawn the `ba-critic` agent with only `draft: <path>`, `evidence: <run>/evidence.md`, `out: <run>/critique.md` (never your reasoning). Apply what holds; list the rest in the report under "Objections I did not accept" with one line each.
+9. **Critic (mandatory).** Write the draft to `<run>/draft.md`, then spawn the `ba-critic` agent with only `draft: <path>`, `evidence: <run>/evidence.md`, `out: <run>/critique.md` (never your reasoning). A critique without a "Checked" section, or with fewer than three checked sources and no reason given, did not do its job: spawn the critic once more with the same three lines plus `note: the previous critique checked no sources; open them`. Apply what holds; list the rest in the report under "Objections I did not accept" with one line each. A `blocker` is never left open quietly: fix the draft, drop the proposal, or keep it with the reason in that list and in the chat report (step 12). A verdict `does not hold` that the draft cannot fix → tell the user before writing anything to the doc and ask whether to write the report as it is or stop.
 10. **Validation.** Per proposal: hypothesis, metric, pass and fail thresholds, window, instrumentation. For ADD and GATE built on external demand, the cheapest willingness-to-pay test before the build: a fake door or waitlist in the app, a paywall price test, or a 3-question importance / satisfaction survey of the product's own users (the real version of the step 5 proxies). In `audit`: product kill criteria.
 11. **Write** (Claude Doc: export the tabs right before each write; Markdown doc: the files as they are now). The row commands name tabs and columns by key (`map`, `kind`, `state`, …), which works in any language; the values (`decision`, `new`, the row text) are the project's labels from `vocab`.
     - Previous `Business analysis` sub-tab exists → its TL;DR and verdict table into Journal as `Business analysis <its date>` (`historical`), then replace the sub-tab's content. Otherwise create the sub-tab under Product. Claude Doc: `references/docs-ops.md` of `doc-sync` (create, nest, next free `b` order). Markdown doc: a new file in the doc folder named by the label with Product's ordering prefix and the next free sub-number (Product `01-…` → `01.1-Business analysis.md`); the predecessor moves the same way under Journal. Header: Authority `working`, Valid as of today, For the agent: "Business-analysis proposals; nothing here is binding until the user accepts it through /decide."
@@ -83,7 +83,7 @@ existing product → business-analyst → the user (/decide) → doc-sync captur
     - First run in this doc: `doc-ops.py row map what id=BA-NN "what=Business-analysis proposal" "note=detail in Product › Business analysis; decided through /decide"`.
     - One Inbox row per active proposal: `doc-ops.py row map kind id=<next IN> date=<today> kind=decision "text=BA-NN: <proposal in one sentence> (recommend: yes | no | test)" "refs=BA-NN, <F/R/AD ids>" state=new change_id=–`. Claude Doc: send the printed `update` arguments through the connector. Markdown doc: the script writes the file and prints `applied: true`.
     - Markdown doc: commit only the doc files this run wrote, on the base branch (`ship.base`): `doc: business analysis <YYYY-MM-DD>`. Never `git add -A`, never push.
-12. **Report** in chat: the verdict on the product in one line, the top 3 proposals, the biggest risk, the IN ids written, and `/decide` as the next step.
+12. **Report** in chat: the verdict on the product in one line, the top 3 proposals, the biggest risk, the critic's verdict with its blockers and what happened to each (fixed, dropped, kept because …), the IN ids written, and `/decide` as the next step.
 
 ## Report skeleton
 
@@ -99,7 +99,7 @@ Prose in the project's language, English technical terms, tables, every section 
 ## 5. Evaluation — F | Kano | Role | Fit | Usage | Cost | Defensibility | Verdict | Confidence
 ## 6. Packaging and price — access model, tiers, AI economics
 ## 7. Proposals BA-NN — ranked, each with its handoff block and its state (proposed / accepted / rejected)
-## 8. Critic's objections — accepted, rejected, pre-mortem
+## 8. Critic's objections — verdict, sources checked (✓ ✗ ⚠ counts), accepted, rejected, pre-mortem
 ## 9. Measurement — instrumentation, validation table, kill criteria
 ## Parked
 ## Sources
@@ -147,7 +147,7 @@ The products are the ones the user names, or else every project with the plugin 
 
 ## In claude.ai chat (no plugin scripts)
 
-Claude Doc only. The same procedure with the connector instead of the scripts: read tabs as `references/docs-ops.md` › Reads shows (outline, then `view` with `parentId`), write Inbox rows with every cell in header order, run the critic as a separate pass that first writes the strongest case against the draft, and mark code-level claims `[unverified]` (recommend the full audit in Claude Code).
+Claude Doc only. The same procedure with the connector instead of the scripts: read tabs as `references/docs-ops.md` › Reads shows (outline, then `view` with `parentId`), write Inbox rows with every cell in header order, run the critic as a separate pass that first writes the strongest case against the draft, reopens the sources behind the top 3 proposals and grades each finding by what the user would do on the draft as written (blocker = they would build, gate, cut or stop the wrong thing), and mark code-level claims `[unverified]` (recommend the full audit in Claude Code).
 
 ## Anti-patterns
 
