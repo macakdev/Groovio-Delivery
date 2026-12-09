@@ -5,23 +5,29 @@
                     [--visible | --not-visible] [--no-validate]
 
 Run it in the checkout that holds the change (the main checkout for an inline
-/ship-change, the worktree for a worker or the integrator).
+/ship-change, the worktree for a worker or the integrator): --repo defaults to the current directory, not
+to $CLAUDE_PROJECT_DIR, because a worktree is not the project's root.
 
 Always:
   - `openspec validate <id> --strict` passes;
   - proposal.md, tasks.md, design.md and a spec delta exist (no delta only with `skip_specs: true`);
-  - design.md has `## Agent decisions` and `## Measured values` (section titles in the project's language or English);
-  - every requirement (R-NNN) of the Tracker row is named in design.md (the criterion → requirement mapping).
+  - design.md has `## Agent decisions` (in the project's language or English) and `## Measured values` (English);
+  - every requirement (R-NNN) of the pack's Tracker row is named in design.md or proposal.md (the criterion →
+    requirement mapping; without a pack only a warning);
+  - a brief with "Done when" needs a `#### Scenario:` in the spec delta.
 With --final (before archive), also:
   - every task is ticked, no gate is open in design.md;
-  - nothing is left "not run" (or the project's language's words for it, locale terms.not_run);
-  - a visible change has evidence: `## Evidence` in design.md naming screenshots that exist, each with what it shows;
-  - a change that needs a review has `<pack>/review.json` with verdict `pass`.
+  - nothing is left "not run" (or the project's language's words for it, locale terms.not_run): red for a
+    visible change, a warning for any other;
+  - a visible change has evidence: `## Evidence` in design.md (or `evidence` in `<pack>/report.json`) naming
+    screenshots that exist, each with what it shows;
+  - a change that needs a review has `<pack>/review.json` with verdict `pass`, given on the current code (a
+    file outside openspec/ changed after the review's `head` needs the review again).
 
 A change is visible when its Tracker row names boards, design.md has `## No board`, or it touches files
 matching `ship.ui.paths`. A review is required for a visible change and for a safety-sensitive one: tests
 removed or shrunk, check scripts or CI touched, or files matching `ship.review.paths` (and a built-in list
-of names: auth, secret, token, keychain, entitlement, privacy, permission, purchase, payment, license).
+of names: auth, secret, token, keychain, entitlement, privacy, permission, purchase, payment, paywall, license).
 
 Prints one line per finding (`ok:`, `red:`, `warning:`), then `review: required|optional|done — why` and
 `verdict: pass|red`. Exit: 0 pass, 1 red, 2 the change folder is missing. Standard library only.

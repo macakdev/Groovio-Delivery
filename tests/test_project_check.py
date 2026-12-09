@@ -101,6 +101,18 @@ class ProjectCheck(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertTrue(out.startswith('blocking: the product doc is on schema 1'))
 
+    def test_ship_block_read_as_yaml(self):
+        # A comment after `ship:`, quoted values and four-space indentation are the same config.
+        write(os.path.join(self.repo, 'openspec', 'config.yaml'),
+              f'ship:   # delivery\n    base: main\n    lang: "en"   # language\n    plugin: \'{RUNNING}\'\n')
+        self.assertEqual(self.run_check(), (0, ''))
+
+    def test_schema_read_from_ship_doc_state(self):
+        self.config(f'  plugin: {RUNNING}\n  doc_state: state/doc.json\n')
+        write(os.path.join(self.repo, 'state', 'doc.json'), '{"schema": 2}\n')
+        write(os.path.join(self.repo, '.claude', 'doc-state.json'), '{}\n')
+        self.assertEqual(self.run_check(), (0, ''))
+
     def test_missing_gitignore_lines(self):
         write(os.path.join(self.repo, '.gitignore'), '.claude/.doc-push-pending\n')
         rc, out = self.run_check()

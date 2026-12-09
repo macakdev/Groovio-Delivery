@@ -11,6 +11,10 @@ A matching command that is not run through ship-lock.sh or ship-check.sh is
 refused with the form that works, so every worker, the integrator, /fix and
 any other session of the repo share the same slots (`ship.slots`). Without the
 key the hook does nothing. When the command cannot be parsed it is let through.
+
+    heavy-gate.py                  the hook (stdin: hook JSON)
+    heavy-gate.py --test CMD ...   how the project's `heavy` treats each command: `refused` / `allowed`
+    heavy-gate.py --pattern        the project's `heavy` regex on stdout; exit 1 when there is none
 """
 import json
 import os
@@ -18,26 +22,22 @@ import re
 import shlex
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import groovio_lib as lib  # noqa: E402
+
 SEPARATORS = set(';|&()\n')
 PREFIX_WORDS = {'env', 'time', 'nohup', 'command', 'exec', 'nice'}
 LOCKS = ('ship-lock.sh', 'ship-check.sh')
 
 
 def heavy_pattern(project):
+    """`ship.heavy` compiled, or None. Read with the shared `ship:` parser: only the block's own key (never
+    `models.heavy`), quotes and a trailing comment handled as YAML does. No git call: it runs on every Bash call."""
     try:
-        with open(os.path.join(project, 'openspec', 'config.yaml'), encoding='utf-8') as f:
-            for line in f:
-                m = re.match(r'\s*heavy:\s*(.+?)\s*$', line)
-                if m:
-                    v = m.group(1)
-                    if len(v) >= 2 and v[0] == v[-1] and v[0] in '\'"':
-                        v = v[1:-1]
-                        if m.group(1)[0] == '"':
-                            v = v.replace('\\\\', '\\')
-                    return re.compile(v)
-    except (OSError, re.error):
+        v = (lib.ship(project, root=project) or {}).get('heavy')
+        return re.compile(v) if isinstance(v, str) and v else None
+    except re.error:
         return None
-    return None
 
 
 def segments(command):
@@ -113,6 +113,12 @@ def test(commands):
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == '--test':
         return test(sys.argv[2:])
+    if len(sys.argv) == 2 and sys.argv[1] == '--pattern':
+        pattern = heavy_pattern(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
+        if not pattern:
+            return 1
+        print(pattern.pattern)
+        return 0
     try:
         data = json.load(sys.stdin)
     except ValueError:

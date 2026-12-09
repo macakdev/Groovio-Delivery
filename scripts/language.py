@@ -7,7 +7,7 @@
                                          and the project's .claude/groovio-locale.json when --repo is given)
     language.py template LANG              a new locale file to translate: en.json with "lang" set, on stdout
     language.py guess [--repo DIR]         the language the existing doc is written in, from its tab names
-                                           (snapshot, Markdown files, .claude/doc-state.json): `<lang> <hits>/<tabs>`
+                                           (snapshot, Markdown files, the state file): `<lang> <hits>/<tabs>`
 
 A locale file holds the labels the product doc uses (tabs, sections, columns, values, brief lines, header
 lines, terms) and the `ui` lines a skill prints as they are (the router). A value may be a list: the first
@@ -16,7 +16,8 @@ form is written, every form is read. A language the plugin has no file for gets 
 
 `check` fails on: a missing group or key in ui (a missing label only warns: it falls back to English), a
 `ui` line whose {placeholders} differ from English, an empty label, two keys of one value group sharing a
-form (the doc could not be read back), invalid JSON. Exit: 0 ok, 1 errors. Standard library only.
+form (the doc could not be read back), a missing "lang", invalid JSON. Exit: 0 ok, 1 errors (`guess`: 1 when
+it cannot tell), 64 usage (`template` without LANG). Standard library only.
 """
 import argparse
 import glob
@@ -80,12 +81,12 @@ def guess(repo):
     top = lib.top(repo) or repo
     names = set(lib.snapshot_tabs(top))
     try:
-        with open(os.path.join(top, '.claude', 'doc-state.json'), encoding='utf-8') as f:
+        with open(lib.doc_state_path(top), encoding='utf-8') as f:
             names |= {t.get('name') for t in (json.load(f).get('tabs') or {}).values() if t.get('name')}
     except (OSError, ValueError):
         pass
     if not names:
-        print('unknown: no tab names (no snapshot, no Markdown doc, no tabs in .claude/doc-state.json)')
+        print('unknown: no tab names (no snapshot, no Markdown doc, no tabs in the state file)')
         return 1
     locales = {}
     for path in sorted(glob.glob(os.path.join(lib.LOCALE_DIR, '*.json'))) + \

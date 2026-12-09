@@ -18,8 +18,12 @@ context about 300 characters. The delivery scripts read the files.
     doc-snapshot.py diff [<tab name>...]     what changed since `mark`, as a unified diff per tab
     doc-snapshot.py stamp [--pushed COMMIT] [--rev TAB=N ...]
                                              write the snapshot's revisions and `pulledAt` into the state file
-                                             (.claude/doc-state.json; created when missing); --rev = the
-                                             revision of a tab just written (its ack); --pushed sets pushedCommit
+                                             (`ship.doc_state`, default .claude/doc-state.json; created when
+                                             missing); --rev = the revision of a tab just written (its ack);
+                                             --pushed sets pushedCommit
+
+Every command but `hook` takes --repo DIR (default: $CLAUDE_PROJECT_DIR, else the current directory). The
+hook finds the project in $CLAUDE_PROJECT_DIR, else the hook input's `cwd`, else the current directory.
 
 Files: <git common dir>/groovio/doc/<tab id>.md, <tab id>.meta.json and seen/<tab id>.md
   meta: {"id": "<tab id>", "doc": "<doc id>", "name": "Tracker", "rev": 61, "bytes": 3660, "at": "<ISO>", "file": "<tab id>.md"}
@@ -205,8 +209,7 @@ def diff(repo, names):
 
 def stamp(repo, pushed, revs):
     top = lib.top(repo)
-    ship = lib.ship(top) or {}
-    path = os.path.join(top, ship.get('doc_state') or '.claude/doc-state.json')
+    path = lib.doc_state_path(top)
     try:
         with open(path, encoding='utf-8') as f:
             state = json.load(f)
@@ -297,7 +300,7 @@ def main():
     if a.cmd == 'want':
         state = {}
         try:
-            with open(os.path.join(lib.top(a.repo), '.claude', 'doc-state.json'), encoding='utf-8') as f:
+            with open(lib.doc_state_path(a.repo), encoding='utf-8') as f:
                 state = {v.get('name'): k for k, v in (json.load(f).get('tabs') or {}).items()}
         except (OSError, ValueError):
             pass

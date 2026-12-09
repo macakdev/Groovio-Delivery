@@ -272,11 +272,12 @@ def apply(top, a):
     missing = [line for line in IGNORE if line not in ignore.split('\n')]
     if missing:
         writes['.gitignore'] = ignore.rstrip('\n') + ('\n' if ignore.strip() else '') + '\n'.join(missing) + '\n'
-    if not os.path.exists(os.path.join(top, '.claude', 'doc-state.json')):
+    state_rel = block.get('doc_state') or '.claude/doc-state.json'
+    if not os.path.exists(os.path.join(top, state_rel)):
         state = {'doc': a.doc, 'schema': 2, 'tabs': {}}
         if a.canvas:
             state['canvas'] = a.canvas
-        writes['.claude/doc-state.json'] = json.dumps(state, ensure_ascii=False, indent=2) + '\n'
+        writes[state_rel] = json.dumps(state, ensure_ascii=False, indent=2) + '\n'
     if lib.backend(a.doc) == 'markdown' and not a.no_skeleton:
         folder = a.doc.strip().rstrip('/')
         today = date.today().isoformat()
@@ -310,7 +311,8 @@ def main():
     ap.add_argument('--no-skeleton', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
     a = ap.parse_args()
-    top = lib.top(a.repo)
+    # lib.top falls back to the folder itself; init needs a real repository.
+    top = lib.git(a.repo, 'rev-parse', '--show-toplevel')
     if not top:
         print('init: not a git repository (git init first)', file=sys.stderr)
         return 1

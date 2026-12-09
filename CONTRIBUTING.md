@@ -17,7 +17,8 @@ Thanks for helping. This plugin runs unattended for hours on people's machines, 
 | `scripts/` | Everything deterministic, in stdlib-only Python and bash: doc parsing (`groovio_lib.py`, `mirror.py`, `pack.py`, `doc-ops.py`, `doc-snapshot.py`), routing (`route.py`), checks (`change-check.py`, `preflight.py`, `project-check.py`), locks (`ship-lock.sh`, `ship-check.sh`, `ship-reap.sh`), hooks, `init.py`, `language.py`, `usage.py`, `retro.py`. |
 | `hooks/hooks.json` | Wires the scripts into Claude Code's hooks (automatic mode). |
 | `locale/` | One file per built-in language: the labels of the product doc and the router's report lines. |
-| `tests/` | Six test files; see below. |
+| `tests/` | Seven test files; see below. |
+| `wiki/` | The user documentation: a page for every skill, agent and script, plus concepts and configuration. `tests/test_wiki.py` checks that it covers everything. |
 | `evals/` | Model-level checks built on `claude plugin eval`; `build.py` generates every case from one table. |
 
 ## Principles a change must keep
@@ -42,7 +43,7 @@ Thanks for helping. This plugin runs unattended for hours on people's machines, 
 
 ## Tests
 
-All six must pass before a PR is merged:
+All seven must pass before a PR is merged:
 
 ```sh
 python3 -I tests/test_route.py
@@ -50,6 +51,7 @@ python3 -I tests/test_heavy_gate.py
 python3 -I tests/test_project_check.py
 python3 -I tests/test_doc_scripts.py
 python3 -I tests/test_usage.py
+python3 -I tests/test_wiki.py
 tests/test-hooks.sh
 claude plugin validate .
 ```
@@ -74,5 +76,6 @@ Bump `.claude-plugin/plugin.json`, the badge and the `plugin:` line of the READM
 - [ ] New labels in every `locale/*.json`, `language.py check` ok
 - [ ] Both doc backends considered
 - [ ] README tables, `ship:` example and CHANGELOG updated for new keys, scripts or hooks
+- [ ] The wiki page of every skill, agent or script whose behaviour changed (`wiki/`), and a page for anything new
 - [ ] No project names, personal paths or real data
 - [ ] Evals run (or why not) when trigger text or a procedure changed

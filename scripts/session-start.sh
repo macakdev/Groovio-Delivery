@@ -1,10 +1,12 @@
 #!/bin/bash
 # SessionStart (doc-sync, automatic mode): tells Claude the project has a
-# product doc and in which language it works, how many product commits
-# /doc-push has not written back since pushedCommit, whether the project is
-# outdated against the plugin, how many decisions wait on the user (from the
-# mirror), where the plugin's scripts are, whether CLAUDE.md is over (or close
-# to) its budget, and which /ship-wave workers were left running. Silent in a
+# product doc, then first whether the project is outdated against the plugin,
+# then in which language it works, how many product commits /doc-push has not
+# written back since pushedCommit (ship.doc_state), where the plugin's scripts
+# are, whether ship.heavy keeps heavy commands in check slots, how many
+# decisions and verifications wait on the user and the router's first 8 lines
+# (from the mirror), whether CLAUDE.md is over (or close to) its budget, and
+# which /ship-wave workers were left running. Silent in a
 # project without a "Product doc:" line. Written to the model in English; the
 # model speaks to the user in the project's language.
 input=$(cat)
@@ -20,27 +22,47 @@ case $doc in
 esac
 # Commits that change only the state file (and, for a Markdown doc, its folder)
 # are /doc-pull and /doc-push themselves, not product work.
-pushed=$(jq -r '.pushedCommit // empty' "$dir/.claude/doc-state.json" 2>/dev/null)
+state_rel=$(sed -n "s/^[[:space:]]*doc_state:[[:space:]]*['\"]\{0,1\}\([^'\"#[:space:]]*\).*/\1/p" "$dir/openspec/config.yaml" 2>/dev/null | head -n 1)
+state_rel=${state_rel:-.claude/doc-state.json}
+pushed=$(jq -r '.pushedCommit // empty' "$dir/$state_rel" 2>/dev/null)
 if [ -n "$pushed" ] && git -C "$dir" rev-parse -q --verify "$pushed^{commit}" >/dev/null 2>&1; then
   n=0
   for c in $(git -C "$dir" log --no-merges --format=%H "$pushed..HEAD"); do
     product=0
     for f in $(git -C "$dir" diff-tree --no-commit-id --name-only -r "$c"); do
-      [ "$f" = ".claude/doc-state.json" ] && continue
+      [ "$f" = "$state_rel" ] && continue
       [ -n "$folder" ] && case $f in "$folder"/*) continue ;; esac
       product=1
     done
     [ "$product" = 1 ] && n=$((n + 1))
   done
 else
-  n="unknown (.claude/doc-state.json has no valid pushedCommit)"
+  n="unknown ($state_rel has no valid pushedCommit)"
 fi
 
 case $doc in
   http://*|https://*) backend=claude-docs ;;
   *) backend=markdown ;;
 esac
-printf 'The project has a product doc: %s (%s). The doc-sync skill applies, automatic mode.\nUnsynced product commits: %s.\n' "$doc" "$backend" "$n"
+printf 'The project has a product doc: %s (%s). The doc-sync skill applies, automatic mode.\n' "$doc" "$backend"
+
+# Outdated project (older plugin, config of an older version, doc schema, missing
+# .gitignore lines, competing skills): printed first, offered an upgrade; lanes that
+# write stop on it in their preflight (skill upgrade), the quiet doc-push excepted.
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+  stale=$(python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/project-check.py" --repo "$dir" 2>/dev/null)
+  if [ -n "$stale" ]; then
+    printf 'THE PROJECT IS OUTDATED against the plugin:\n%s\nTell the user in your first answer. Lanes that change something stop and ask before it is fixed.\n' "$stale"
+    case $stale in
+      *outdated:*) printf 'Offer /groovio-delivery:upgrade.\n' ;;
+    esac
+    case $stale in
+      *blocking:*) printf 'Only the user migrates a doc on an old schema: /groovio-delivery:doc-migrate --dry-run, then for real.\n' ;;
+    esac
+  fi
+fi
+
+printf 'Unsynced product commits: %s.\n' "$n"
 
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   lang=$(python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/language.py" lang --repo "$dir" 2>/dev/null)
@@ -53,7 +75,7 @@ if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   fi
 fi
 
-if grep -qE '^[[:space:]]*heavy:' "$dir/openspec/config.yaml" 2>/dev/null; then
+if CLAUDE_PROJECT_DIR="$dir" python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/heavy-gate.py" --pattern >/dev/null 2>&1; then
   printf 'Heavy commands (ship.heavy: full test runs, builds, browsers) run only in a check slot, shared by every worktree and session: through ship-check.sh, or "%s/scripts/ship-lock.sh" run --shared -- bash -c '"'"'<command>'"'"'. The hook refuses the bare command.\n' "${CLAUDE_PLUGIN_ROOT:-<plugin>}"
 fi
 
@@ -73,21 +95,6 @@ if [ -n "$common" ] && [ -f "$mirror" ]; then
   fi
 fi
 
-# Outdated project (older plugin, config of an older version, doc schema, missing
-# .gitignore lines, competing skills): said first, offered an upgrade; lanes that
-# write stop on it in their preflight (skill upgrade).
-if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
-  stale=$(python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/project-check.py" --repo "$dir" 2>/dev/null)
-  if [ -n "$stale" ]; then
-    printf 'THE PROJECT IS OUTDATED against the plugin:\n%s\nTell the user in your first answer. Lanes that change something stop and ask before it is fixed.\n' "$stale"
-    case $stale in
-      *outdated:*) printf 'Offer /groovio-delivery:upgrade.\n' ;;
-    esac
-    case $stale in
-      *blocking:*) printf 'Only the user migrates a doc on an old schema: /groovio-delivery:doc-migrate --dry-run, then for real.\n' ;;
-    esac
-  fi
-fi
 
 budget=$(sed -n 's/^[[:space:]]*claude_md_budget:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$dir/openspec/config.yaml" 2>/dev/null | head -n 1)
 if [ -n "$budget" ]; then

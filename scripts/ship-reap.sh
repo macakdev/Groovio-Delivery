@@ -11,8 +11,8 @@
 # runs it, and only on worktrees of its own wave (or on .claude/worktrees when
 # no worker of any session is alive).
 #
-# Exit: 0 (nothing found, or everything stopped), 1 something survived --kill,
-#       64 usage.
+# Exit: 0 (nothing found, a list printed without --kill, or everything stopped),
+#       1 something survived --kill, 64 usage.
 set -u
 kill=0
 [ "${1:-}" = --kill ] && { kill=1; shift; }

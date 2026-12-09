@@ -57,6 +57,27 @@ def main():
         if listed != 'refused\tnpm run ci\nallowed\tnpm run lint\n':
             failed += 1
             print(f'FAIL: --test lists each command: {listed!r}')
+    # The key is read as YAML: a trailing comment is not part of the regex, and `models.heavy` is never
+    # taken for `ship.heavy` (both made the gate match nothing or `opus`).
+    for config, command, denied in (
+            ("ship:\n  heavy: 'make (ci|bench)'   # regex; refused outside a slot\n", 'make ci', True),
+            ("ship:\n  models:\n    heavy: opus\n  heavy: 'make ci'\n", 'make ci', True),
+            ("ship:\n  models:\n    heavy: opus\n  heavy: 'make ci'\n", 'opus run', False),
+            ("ship:\n  models:\n    heavy: opus\n", 'opus run', False),
+            ("other:\n  heavy: 'make ci'\nship:\n  base: main\n", 'make ci', False)):
+        with tempfile.TemporaryDirectory() as project:
+            os.makedirs(os.path.join(project, 'openspec'))
+            with open(os.path.join(project, 'openspec', 'config.yaml'), 'w') as f:
+                f.write(config)
+            if (decide(project, command) == 'deny') != denied:
+                failed += 1
+                print(f'FAIL: {config!r} / {command!r}: expected {"deny" if denied else "allow"}')
+            pattern = subprocess.run([sys.executable, '-I', GATE, '--pattern'], capture_output=True, text=True,
+                                     env=dict(os.environ, CLAUDE_PROJECT_DIR=project))
+            has = "\n  heavy:" in config.split('ship:', 1)[1]
+            if (pattern.returncode == 0) != has or (has and pattern.stdout.strip() not in ('make (ci|bench)', 'make ci')):
+                failed += 1
+                print(f'FAIL: --pattern on {config!r}: {pattern.returncode} {pattern.stdout!r}')
     with tempfile.TemporaryDirectory() as bare:
         if decide(bare, 'npm run smoke') is not None:
             failed += 1

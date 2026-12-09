@@ -1,7 +1,7 @@
 #!/bin/bash
 # Scaffold for groovio-delivery evals: a small project wired like a real one.
 # Runs in the empty eval workspace (claude plugin eval --scaffold). Generated
-# cases copy this file as their fixture.sh (1.0.1 = the plugin version);
+# cases copy this file as their fixture.sh (1.0.2 = the plugin version);
 # edit it here, then run evals/build.py.
 #
 # Router state the cases rely on (scripts/route.py on the mirror):
@@ -40,7 +40,7 @@ ship:
   ci: python3 -m unittest -q
   parallel: 2
   lang: sk
-  plugin: 1.0.1
+  plugin: 1.0.2
   release:
     run: ./deploy.sh
     notes: RELEASE_NOTES.md

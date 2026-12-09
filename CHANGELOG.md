@@ -2,6 +2,49 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.0.2 — 2026-12-09
+
+A user wiki, and the bugs found while writing it. Five writers built the wiki straight from the sources, and a fact-check reviewed 11 of its pages. Along the way they found about 40 places where the code, the skills and the README disagreed. The code bugs among them are fixed here, each with a test that fails on 1.0.1.
+
+**Fixes**
+
+- **`heavy-gate.py` read `heavy:` with its own regex.**
+  - A trailing `# comment` (as in the README example) became part of the regex, and the gate matched nothing.
+  - A `models.heavy:` line before `ship.heavy` turned the gate into the regex `opus`.
+  - It now reads the key with the shared `ship:` parser, without a git call, and has `--pattern`.
+  - `session-start.sh` asks it instead of grepping for any `heavy:` line, which also matched `models.heavy`.
+  - No installed project had either form, and `init` never writes a comment.
+- **Doc on schema 1.** `upgrade`, `doc-sync` and `doc-push` disagreed about it, and `preflight.py` stopped every lane, the quiet push included. So an archived change was never written back until `doc-migrate`. Now `preflight.py --allow-old-schema` lets `route`, `doc-pull` and the quiet `doc-push` work without the Inbox's `Kind` column. The other writing lanes still stop.
+- **`ship-check.sh`:** a retry that got no slot was reported `red`; it is now `lock` (exit 75), like the first run.
+- **`init.py`:** its "not a git repository" stop could never trigger, because `top()` falls back to the folder itself.
+- **`ship.doc_state`** was ignored by `doc-snapshot.py want`, `doc-ops.py`, `project-check.py`, `language.py guess`, `init.py` and `session-start.sh`, which hard-coded `.claude/doc-state.json`. A new `groovio_lib.doc_state_path` is used everywhere.
+- **`project-check.py`** had its own `ship:` reader. It missed `ship: # comment`, and it found `plugin:` and `lang:` only at exactly two spaces of indent. It now uses the shared parser.
+- **`retro.py`:**
+  - A bare `chore: doc-pull` never counted toward pull-to-propose time, and of several ids only the first did.
+  - It and `usage.py` named the transcript folder differently (`abspath` vs `realpath`). Both now try both names.
+  - It has tests now, in `tests/test_usage.py`.
+- **`session-start.sh`** prints the "project is outdated" notice first, as its comment and the README always said.
+- **Texts:**
+  - `business-analyst` says what it writes: the previous report moves to Journal, plus one ID-glossary row.
+  - `upgrade` lists `business-analyst` among the lanes that stop, and reads CHANGELOG and README › Configuration instead of a README section that does not exist.
+  - Docstrings now carry the missing exit codes and flags (`ship-lock.sh`, `wave-preflight.sh`, `ship-reap.sh`, `doc-ops.py`, `language.py`, `usage.py`, `doc-snapshot.py`, `ship-check.sh`).
+  - `change-check.py`'s docstring now lists every check it makes.
+  - `worktree-gate.py` states what it does not enforce.
+  - `usage.py --help` explains weight and usd.
+  - `evals/README.md` gives the current case counts.
+
+**Wiki**
+
+- **Wiki.** `wiki/` is the user documentation. Every skill, agent and script has its own page, next to pages on the product doc, gates and review, the shared machine, languages, cost, configuration (every `ship:` key), hooks, the files the plugin keeps, troubleshooting and a glossary. `tests/test_wiki.py` (the seventh test file, also in CI) fails when a skill, agent, script, hook or `ship:` key has no page or line, when a relative link breaks, or when a page shows a script flag the script does not have.
+- **README corrections found while writing it:**
+  - The `ship:` example lists `ui.exclusive`, `release.site`, `release.notes_format` and `design.render`, which the skills already used.
+  - `init` asks up to four questions, including the Design canvas.
+  - `/design` needs a canvas with either doc backend.
+  - The lane table shows the full arguments of `ship-wave`, `design`, `decide`, `verify` and `release`.
+  - The worktree gate's boundary is the worktrees and packs folders, not a worker's own worktree.
+  - The two gates act without a `Product doc:` line; only the doc hooks need it.
+  - A "not run" line blocks the archive of a visible change only.
+
 ## 1.0.1 — 2026-12-09
 
 The business-analysis critic grades by consequence and shows what it checked. In its first two real runs `ba-critic` raised 11 major and 14 minor findings and no blocker. Yet several of those findings would have made the owner act on the wrong thing: a kill criterion that measured another event, a proposal that froze the feature it was meant to improve, a monthly-revenue goal on a one-time licence. One run made 5 calls in about a minute and could not have opened the sources it is told to check.

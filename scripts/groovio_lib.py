@@ -42,10 +42,12 @@ def groovio_dir(repo, *parts):
 
 # ---- the ship: block of openspec/config.yaml ---------------------------------------------------------
 
-def ship_text(repo):
-    """The raw lines under `ship:` (without that line), or None when the block is missing."""
+def ship_text(repo, root=None):
+    """The raw lines under `ship:` (without that line), or None when the block is missing.
+
+    `root` is the project folder itself: no git call to find the top level, for hooks that run on every tool call."""
     try:
-        with open(os.path.join(top(repo), 'openspec', 'config.yaml'), encoding='utf-8') as f:
+        with open(os.path.join(root or top(repo), 'openspec', 'config.yaml'), encoding='utf-8') as f:
             lines = f.read().split('\n')
     except OSError:
         return None
@@ -152,9 +154,15 @@ def parse_block(text):
     return _block(lines, 0, lines[0][0])[0]
 
 
-def ship(repo):
-    text = ship_text(repo)
+def ship(repo, root=None):
+    text = ship_text(repo, root)
     return None if text is None else parse_block(text)
+
+
+def doc_state_path(repo):
+    """The sync state file: `ship.doc_state`, else `.claude/doc-state.json`, relative to the top level."""
+    rel = (ship(repo) or {}).get('doc_state')
+    return os.path.join(top(repo), rel if isinstance(rel, str) and rel else os.path.join('.claude', 'doc-state.json'))
 
 
 def claude_md_links(repo):

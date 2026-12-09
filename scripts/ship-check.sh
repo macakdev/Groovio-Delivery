@@ -70,7 +70,7 @@ while [ $# -gt 0 ]; do
     *) break ;;
   esac
 done
-[ $# -gt 0 ] || { echo "usage: ship-check.sh [--logs DIR] [--env-error REGEX] [--no-retry] [--timeout S] NAME[!]=COMMAND..." >&2; exit 64; }
+[ $# -gt 0 ] || { echo "usage: ship-check.sh [--logs DIR] [--env-error REGEX] [--no-retry] [--retry NAME=COMMAND]... [--timeout S] NAME[!]=COMMAND..." >&2; exit 64; }
 logs=${logs:-${TMPDIR:-/tmp}/ship-check.$$}
 mkdir -p "$logs" || exit 64
 
@@ -131,7 +131,13 @@ for step in "$@"; do
     log2="$logs/$name.retry.log"
     cmd2=$(retry_cmd "$name")
     run "$excl" "${cmd2:-$cmd}" "$log2"
-    if [ $? -eq 0 ]; then
+    rc2=$?
+    if [ $rc2 -eq 75 ] && grep -q '^ship-lock: not acquired' "$log2"; then
+      echo "$name: red, and no slot in ${timeout}s for the retry ($("$here/ship-lock.sh" status | tr '\n' ' ')) — first run: $log"
+      echo "verdict: lock"
+      exit 75
+    fi
+    if [ $rc2 -eq 0 ]; then
       echo "$name: flaky (red, then green on retry) $(took "$start" "$log" "$log2") — first run: $log"
       flaky="$flaky $name"
       continue

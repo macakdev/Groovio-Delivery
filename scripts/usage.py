@@ -2,8 +2,12 @@
 """What the ship workers of a project cost, from Claude Code's transcripts.
 
     usage.py [--repo <project>] [--since YYYY-MM-DD] [--projects-dir <dir>] [--json]
+    usage.py --window [HOURS] [--budget USD] [--projects-dir <dir>]
+        one line: the API price of every session of the account in the last HOURS (default 5);
+        with --budget, exit 1 when it is reached (the `ship.budget` check before a worker spawn)
 
-Reads ~/.claude/projects/<encoded repo path>*/ (the main sessions and their
+Reads ~/.claude/projects/<encoded repo path>/ and <encoded repo path>--*/ (worktree sessions), the path
+as given and resolved (the main sessions and their
 subagents/*.jsonl with *.meta.json), counts each API call once (a transcript
 writes one call on several lines) and prints:
 
@@ -12,13 +16,14 @@ writes one call on several lines) and prints:
   a change had several) and the weight;
 - per day: the weight and the heaviest 5-hour window, all sessions of the project.
 
-Weight approximates API price in units of one opus input token: opus 1, sonnet
-0.6, haiku 0.2; input 1, cache write 1.25 (2 with the 1-hour cache), cache read
-0.1, output 5. How a subscription counts usage is not published, so compare
+Weight approximates API price in units of one opus input token: opus and fable 1,
+sonnet 0.6, haiku 0.2, an unknown model 1, synthetic messages 0; input 1, cache
+write 1.25 (2 with the 1-hour cache), cache read 0.1, output 5. Per change it
+counts the ship workers only (not the integrator's main session, not the reviewer). How a subscription counts usage is not published, so compare
 weights with each other (before and after a plugin change), not with a bill.
 
-usd is Claude Code's own API price of a session (the last `cost-state`
-totalCostUSD of the main transcript, subagents included), spread over that
+usd is Claude Code's own API price of a session (the highest, i.e. the latest,
+`cost-state` totalCostUSD of the main transcript, subagents included), spread over that
 session's calls by weight. It is what the same work would cost on the API.
 """
 import argparse
@@ -79,14 +84,16 @@ def calls(path, since):
                    'w': weight(u, m.get('model'))}
 
 
-def encode(path):
-    return re.sub(r'[^A-Za-z0-9]', '-', os.path.realpath(path))
+def encodings(path):
+    """Claude Code names a project's transcript folder after its path with every other character a dash. The
+    path as given and the resolved one (a symlink) can both occur, so both are looked up."""
+    return {re.sub(r'[^A-Za-z0-9]', '-', p) for p in (os.path.abspath(path), os.path.realpath(path))}
 
 
 def collect(repo, projects_dir, since):
-    prefix = encode(repo)
+    prefixes = encodings(repo)
     dirs = [d for d in glob.glob(os.path.join(projects_dir, '*'))
-            if os.path.basename(d) == prefix or os.path.basename(d).startswith(prefix + '--')]
+            if any(os.path.basename(d) == p or os.path.basename(d).startswith(p + '--') for p in prefixes)]
     changes = collections.defaultdict(lambda: {'workers': 0, 'models': collections.Counter(), 'calls': 0,
                                                'endctx': 0, 'w': 0.0, 'usd': 0.0})
     everything = []
@@ -197,7 +204,7 @@ def days(rows):
 
 
 def main(argv):
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--repo', default='.')
     ap.add_argument('--since', default=(dt.date.today() - dt.timedelta(days=14)).isoformat())
     ap.add_argument('--projects-dir', default=os.path.expanduser('~/.claude/projects'))

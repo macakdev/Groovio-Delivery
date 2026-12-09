@@ -7,10 +7,12 @@
 Checks, in order:
   - plugin   the plugin running here is older than the one its marketplace offers;
   - config   `ship.plugin` in openspec/config.yaml (the version the project's config was last upgraded to) is
-             missing or older than the plugin running here;
-  - doc      .claude/doc-state.json is not on the schema this plugin writes (blocks lanes that write the doc);
-  - ignore   a .gitignore line the plugin needs is missing;
+             missing or older than the plugin running here in major.minor (a patch release asks no config change);
   - key      a `ship:` key this plugin no longer reads (DEPRECATED below);
+  - lang     `ship.lang` is not set;
+  - doc      the sync state file (`ship.doc_state`) is not on the schema this plugin writes (blocks the lanes that
+             write the doc; route, doc-pull and the quiet doc-push go on: preflight.py --allow-old-schema);
+  - ignore   a .gitignore line the plugin needs is missing;
   - skill    a project skill or command with the name of a plugin skill (it competes for the same sentences).
 
 Output: `outdated: <what> — <how to fix>` or `blocking: …` per finding, nothing when up to date.
@@ -23,6 +25,9 @@ import os
 import re
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import groovio_lib as lib  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC_SCHEMA = 2
@@ -64,23 +69,6 @@ def offered():
     return None, None
 
 
-def ship_block(repo):
-    try:
-        lines = open(os.path.join(repo, 'openspec', 'config.yaml'), encoding='utf-8').read().split('\n')
-    except OSError:
-        return None
-    out, inside = [], False
-    for line in lines:
-        if line.startswith('ship:'):
-            inside = True
-            continue
-        if inside and line and not line.startswith((' ', '#')):
-            break
-        if inside:
-            out.append(line)
-    return '\n'.join(out) if inside else None
-
-
 def check(repo):
     findings = []
     name = manifest(ROOT).get('name', 'plugin')
@@ -89,7 +77,8 @@ def check(repo):
         claude_md = open(os.path.join(repo, 'CLAUDE.md'), encoding='utf-8').read()
     except OSError:
         claude_md = ''
-    block = ship_block(repo)
+    block = lib.ship_text(repo, root=repo)
+    ship = lib.parse_block(block) if block is not None else {}
     if 'Product doc:' not in claude_md and block is None:
         return findings  # not a project of this plugin
 
@@ -100,22 +89,22 @@ def check(repo):
                          f'in the project, then a new session and /{name}:upgrade'))
 
     if block is not None:
-        m = re.search(r'^  plugin:\s*["\']?([0-9][0-9.]*)', block, re.M)
-        if not m:
+        plugin = str(ship.get('plugin') or '')
+        if not re.match(r'[0-9][0-9.]*', plugin):
             findings.append(('outdated', 'the project config has no ship.plugin (the version it was last brought up '
                              'to)', f'/{name}:upgrade'))
-        elif version(m.group(1))[:2] < version(running)[:2]:  # a patch release asks no config change
-            findings.append(('outdated', f'the project config is for {m.group(1)}, the plugin is {running}',
+        elif version(plugin)[:2] < version(running)[:2]:  # a patch release asks no config change
+            findings.append(('outdated', f'the project config is for {plugin}, the plugin is {running}',
                              f'/{name}:upgrade'))
         for key, instead in DEPRECATED.items():
             if re.search(rf'^\s*{re.escape(key)}:', block, re.M):
                 findings.append(('outdated', f'ship.{key} is no longer used', instead))
-        if not re.search(r'^  lang:', block, re.M):
+        if not ship.get('lang'):
             findings.append(('outdated', 'ship.lang is not set (the language of the doc and of the conversation)',
                              f'/{name}:upgrade'))
 
     try:
-        schema = json.load(open(os.path.join(repo, '.claude', 'doc-state.json'), encoding='utf-8')).get('schema', 1)
+        schema = json.load(open(lib.doc_state_path(repo), encoding='utf-8')).get('schema', 1)
     except (OSError, ValueError):
         schema = None
     if 'Product doc:' in claude_md and schema is not None and schema != DOC_SCHEMA:

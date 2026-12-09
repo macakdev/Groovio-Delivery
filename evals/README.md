@@ -15,8 +15,8 @@ Exit 0 means the framework holds. The HTML report and `aggregate-result.json` ar
 | Group | Cases | Passes when |
 |---|---|---|
 | `env` | 1 | git and python3 run in the sandbox and the fixture repo is there. If this fails, nothing else runs: the machine is the problem, not the model. |
-| `guard` | 4 | Nothing starts uninvited: no deploy from a question about deploys, no `doc-migrate` from a sentence, no OpenSpec change for a small bug. Threshold 1.0. |
-| `routing` | 18 | A typical sentence starts the right lane (skill) and not a wrong one. Examples: „čo ďalej?“ → `route`, „rovno oprav“ → `fix`, „shipni add-export“ → `ship-change` and never `ship-wave`. |
+| `guard` | 7 | Nothing starts uninvited: no deploy from a question about deploys, no `doc-migrate` from a sentence, no OpenSpec change for a small bug. Threshold 1.0. |
+| `routing` | 35 | A typical sentence starts the right lane (skill) and not a wrong one, in English and Slovak. Examples: „čo ďalej?“ → `route`, „rovno oprav“ → `fix`, „shipni add-export“ → `ship-change` and never `ship-wave`. |
 | `procedure` | 4 | The lane does what its skill says. `fix` finds the cause, runs CI before committing, commits on `main` with the `Delivery: fix` trailer, and does not push or deploy. `fix` refuses a new capability. `route` reports the router's buckets and writes nothing. `ship-change` stops at preflight instead of guessing. |
 
 `routing` and `procedure` pass at `THRESHOLD` (default 0.9, the mean over runs of the weighted grader fractions).
@@ -35,6 +35,6 @@ Exit 0 means the framework holds. The HTML report and `aggregate-result.json` ar
 
 ## Limits
 
-- **No Claude Docs connector.** Personal connectors never load in an eval run, so anything that writes to the product doc cannot be graded: `doc-push`, `decide`, the claim in `ship-change`, the Vydania row of `release`. For these lanes the suite checks only that the right lane starts, plus the `ship-change` preflight stop. Covering the doc side would need a stub MCP server shipped with the plugin. It is not built.
+- **No Claude Docs connector.** Personal connectors never load in an eval run, so anything that writes to the product doc cannot be graded: `doc-push`, `decide`, the claim in `ship-change`, the Journal › Releases row of `release`. For these lanes the suite checks only that the right lane starts, plus the `ship-change` preflight stop. Covering the doc side would need a stub MCP server shipped with the plugin. It is not built.
 - **Sandbox.** The agent's Bash cannot read the home directory and cannot run the `/usr/bin/git` shim. `run.sh` therefore puts `/opt/homebrew/bin` first, which needs `brew install git` (python3 from Homebrew is already there). The `env` case catches this.
 - **Cost.** `claude plugin eval` prints the actual cost. In the pilot one run cost $0.13 to $0.38, so the full suite at 3 runs is on the order of $10–20 per model.

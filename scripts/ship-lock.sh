@@ -21,7 +21,8 @@
 # On stderr: "ship-lock: waiting for <holder>" once, and
 # "ship-lock: acquired after <S>s" when it had to wait.
 #
-# Exit code: the command's, or 75 when no slot was acquired in time.
+# Exit code: the command's, or 75 when no slot was acquired in time; 2 not a git
+# repository, 64 usage, 143 stopped by a signal while waiting.
 set -u
 
 common_dir() {

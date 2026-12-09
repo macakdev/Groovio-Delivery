@@ -9,7 +9,7 @@
 # run (.claude/ship/*/report.json still running, proposed or at a gate) and processes
 # still running in .claude/worktrees/ (ship-reap.sh).
 # Exit: 0 nothing missing (left-over workers are information, not a problem),
-#       1 something is missing.
+#       1 something is missing, 2 not a git repository, 64 usage.
 set -u
 base=${1:-}
 [ -n "$base" ] || { echo "usage: wave-preflight.sh <base branch>" >&2; exit 64; }

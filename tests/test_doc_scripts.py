@@ -423,6 +423,21 @@ class MirrorAndPack(Project):
         self.assertEqual([(w['change'], w['status']) for w in json.loads(out)['workers']],
                          [('add-a', 'running'), ('add-b', 'proposed'), ('add-c', 'gate')])
 
+    def test_preflight_old_schema_stops_all_but_the_push(self):
+        path = os.path.join(self.repo, '.claude', 'doc-state.json')
+        with open(path, encoding='utf-8') as f:
+            state = json.load(f)
+        state['schema'] = 1
+        self.write('.claude/doc-state.json', json.dumps(state))
+        env = dict(self.env, GROOVIO_OPENSPEC='/usr/bin/true')
+        rc, out, _ = run('preflight.py', '--repo', self.repo, env=env)
+        self.assertEqual(rc, 1)
+        self.assertTrue(any(s.startswith('blocking: the product doc is on schema 1') for s in json.loads(out)['stops']))
+        rc, out, _ = run('preflight.py', '--repo', self.repo, '--allow-old-schema', env=env)
+        o = json.loads(out)
+        self.assertEqual((rc, o['stops']), (0, []))
+        self.assertTrue(any(s.startswith('blocking: the product doc is on schema 1') for s in o['outdated']))
+
     def test_preflight_stops(self):
         self.write('openspec/config.yaml', 'schema: spec-driven\nship:\n  base: main\n')
         rc, out, _ = run('preflight.py', '--repo', self.repo)
@@ -719,6 +734,13 @@ class Init(unittest.TestCase):
         self.assertEqual((s['base'], s['ci'], s['ci_task'], s['ui'], s['release']),
                          ('main', 'make ci', 'make test-fast', {'run': 'make ui-smoke'}, {'run': 'make deploy'}))
         self.assertIn('en', o['languages'])
+
+    def test_not_a_git_repository(self):
+        plain = os.path.join(self.tmp.name, 'plain')
+        os.makedirs(plain)
+        rc, _, err = run('init.py', 'detect', '--repo', plain, env=dict(os.environ, GIT_CEILING_DIRECTORIES=self.tmp.name))
+        self.assertEqual(rc, 1)
+        self.assertIn('not a git repository', err)
 
     def test_apply_markdown_in_slovak(self):
         rc, out, err = run('init.py', 'apply', '--repo', self.repo, '--lang', 'sk', '--doc', 'product/',

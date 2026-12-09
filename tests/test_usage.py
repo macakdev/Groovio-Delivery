@@ -95,6 +95,16 @@ class Usage(unittest.TestCase):
         self.assertIn('opus×1 sonnet×1', p.stdout)
         self.assertIn('1 changes, average 4.1 weight, $41.0 per change', p.stdout)
 
+    def test_symlinked_project_path(self):
+        # Claude Code may name the folder after the path as given; a symlink to the project still finds it.
+        link = os.path.join(self.tmp, 'link')
+        os.symlink(self.repo, link)
+        enc = ''.join(c if c.isalnum() else '-' for c in os.path.realpath(self.repo))
+        shutil.move(os.path.join(self.pdir, enc), os.path.join(self.pdir, ''.join(c if c.isalnum() else '-' for c in link)))
+        p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', link, '--projects-dir', self.pdir,
+                            '--since', '2026-11-20', '--json'], capture_output=True, text=True)
+        self.assertIn('add-x', json.loads(p.stdout)['changes'])
+
 
 class Window(unittest.TestCase):
     """--window: the last N hours across every project of the account, against --budget."""
@@ -137,6 +147,59 @@ class Window(unittest.TestCase):
 
     def test_custom_hours(self):
         self.assertIn('window 8 h: $5.0, weight 5.0M', self.run_window('8').stdout)
+
+
+RETRO = os.path.join(HERE, '..', 'scripts', 'retro.py')
+
+
+class Retro(unittest.TestCase):
+    """scripts/retro.py: git history and the transcript folder."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='retro-')
+        self.repo = os.path.join(self.tmp, 'proj')
+        subprocess.run(['git', 'init', '-q', '-b', 'main', self.repo], check=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def commit(self, subject, minute):
+        env = dict(os.environ, GIT_AUTHOR_DATE=f'2026-11-20T10:{minute:02d}:00Z',
+                   GIT_COMMITTER_DATE=f'2026-11-20T10:{minute:02d}:00Z')
+        subprocess.run(['git', '-C', self.repo, 'commit', '-q', '--allow-empty', '-m', subject], check=True, env=env)
+
+    def retro(self, *args, home=None):
+        env = dict(os.environ, HOME=home or self.tmp)
+        env.pop('CLAUDE_PROJECT_DIR', None)
+        p = subprocess.run([sys.executable, '-I', RETRO, *args], capture_output=True, text=True, env=env)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)
+
+    def test_pull_to_propose_with_and_without_ids(self):
+        self.commit('chore: doc-pull', 0)               # a bare pull counts for the next propose
+        self.commit('add-a: propose', 10)
+        self.commit('add-a: archive', 40)
+        self.commit('chore: doc-pull add-b add-c', 50)  # every id, not only the first
+        self.commit('add-c: propose', 56)
+        g = self.retro('--repo', self.repo, '--sessions', self.tmp)['git']
+        self.assertEqual(g['kinds'].get('doc-pull'), 2)
+        self.assertEqual(g['minutesProposeToArchive'], {'median': 30, 'n': 1})
+        self.assertEqual(g['minutesPullToPropose'], {'median': 8})  # (10 + 6) / 2
+
+    def test_session_folder_of_a_symlinked_project(self):
+        link = os.path.join(self.tmp, 'link')
+        os.symlink(self.repo, link)
+        folder = os.path.join(self.tmp, '.claude', 'projects',
+                              ''.join(c if c.isalnum() else '-' for c in os.path.realpath(self.repo)))
+        os.makedirs(folder)
+        with open(os.path.join(folder, 's.jsonl'), 'w', encoding='utf-8') as f:
+            f.write(json.dumps({'type': 'user', 'timestamp': '2026-11-20T10:00:00Z',
+                                'message': {'role': 'user', 'content': "what's next?"}}) + '\n')
+            f.write(json.dumps({'type': 'assistant', 'timestamp': '2026-11-20T10:00:05Z',
+                                'message': {'role': 'assistant', 'model': 'claude-sonnet-5-5',
+                                            'content': [{'type': 'text', 'text': 'Ready: add-a.'}],
+                                            'usage': {'input_tokens': 10, 'output_tokens': 5}}}) + '\n')
+        self.assertEqual(self.retro('--repo', link)['sessions']['sessions'], 1)
 
 
 if __name__ == '__main__':

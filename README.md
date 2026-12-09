@@ -9,13 +9,13 @@
 A [Claude Code](https://claude.com/claude-code) plugin that turns a living product doc into shipped, reviewed and merged changes.<br>
 It builds one change at a time or a whole wave of them in parallel git worktrees, and your laptop stays usable while it does.
 
-[![Version](https://img.shields.io/badge/version-1.0.1-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs)
 [![Built on OpenSpec](https://img.shields.io/badge/built%20on-OpenSpec-6b5bd2)](https://github.com/Fission-AI/OpenSpec)
 [![Any language](https://img.shields.io/badge/works%20in-any%20language-orange)](#works-in-your-language)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Lanes](#lanes) · [Configuration](#configuration) · [FAQ](#faq) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Lanes](#lanes) · [Configuration](#configuration) · [FAQ](#faq) · [Wiki](wiki/README.md) · [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -71,10 +71,11 @@ Restart the session so the hooks load. Third-party marketplaces do not auto-upda
 /groovio-delivery:init
 ```
 
-Init asks three things:
+Init asks up to four things:
 
 - **the language** everything works in (English, Slovak, or any other),
 - **where your product doc lives**: a Markdown folder in the repo, or a Claude Doc,
+- whether you want a **Design canvas** now, later or not at all,
 - your **check command**, if it can't detect it.
 
 It then detects your stack (Make, npm/pnpm/yarn/bun, Go, Cargo, pytest, Xcode, Godot), writes the config and a doc skeleton, verifies the heavy-command gate, and commits.
@@ -123,12 +124,12 @@ Every lane is a skill. Type its name, or just say what you want: "what's next?" 
 | `/groovio-delivery:init` | Sets up a project: language, doc backend, stack detection, `ship:` block, doc skeleton, heavy-command gate. |
 | `/groovio-delivery:route [--parallel N] [<id>]` | Read-only: what is ready, what waits on a decision, a brief, a design or a dependency; the critical path; a parallel wave; Inbox drift. |
 | `/groovio-delivery:ship-change <id \| R-NNN \| IN-NNN \| next \| all \| text>` | One change from nothing to merged, inline: preflight, propose from the brief, self-check, apply, verify, evidence and review, archive, local fast-forward. Never pushes. |
-| `/groovio-delivery:ship-wave [--parallel N] [--until-empty]` | Ready changes side by side: a fresh worker per change in its own worktree, integrated one at a time on the base branch. |
+| `/groovio-delivery:ship-wave [--parallel N] [--until-empty] [--dry-run] [<id> …]` | Ready changes side by side: a fresh worker per change in its own worktree, integrated one at a time on the base branch. |
 | `/groovio-delivery:fix <what>` | A quick fix on the base branch with checks, no OpenSpec; recorded through commit trailers. |
-| `/groovio-delivery:design <board \| change \| ahead>` | Design variants on a Design canvas, your pick, the winner promoted (Claude Doc projects with a canvas). |
-| `/groovio-delivery:decide` | The decisions waiting on you, most blocking first, with options and a recommendation; reports what got unblocked. |
-| `/groovio-delivery:verify` | The checks only you can do (a device, playing it, real data), agreed before the build and asked after archive. |
-| `/groovio-delivery:release [<note>]` | Release notes from the changes and fixes since the last build, your release command, one Releases row. |
+| `/groovio-delivery:design <board \| IN-NNN \| change \| text> [--variants N] \| ahead` | Design variants on a Design canvas, your pick, the winner promoted (needs a canvas, with either doc backend). |
+| `/groovio-delivery:decide [IN-NNN …] [--list]` | The decisions waiting on you, most blocking first, with options and a recommendation; reports what got unblocked. |
+| `/groovio-delivery:verify [IN-NNN …] [--list] [--install]` | The checks only you can do (a device, playing it, real data), agreed before the build and asked after archive. |
+| `/groovio-delivery:release [--site-only] [--notes-only] [<note>]` | Release notes from the changes and fixes since the last build, your release command, one Releases row. |
 | `/groovio-delivery:doc-pull` / `doc-push` | Sync: what changed in the doc since last time / write the delivery state back (silent, automatic after archive). |
 | `/groovio-delivery:upgrade` | Brings a project in step with a newer plugin version. |
 | `/groovio-delivery:business-analyst` | A business analyst for an existing product: feature inventory, a demand map from public evidence, verdicts per feature, pricing. A fresh critic reviews it, and its proposals reach code only through `/decide`. |
@@ -173,14 +174,14 @@ Parallel agents are only useful while your computer keeps up:
 - **Check slots** (`scripts/ship-lock.sh`) live in the git common dir, so every worktree and every session of the repo shares them. `ship.slots` heavy commands run at once, and an exclusive step waits for the machine to itself. Each command gets `SHIP_SLOT` (for its port) and `SHIP_CPUS` (for its worker count).
 - **The heavy-command gate** (`heavy-gate.py`, a PreToolUse hook) refuses any command that matches `ship.heavy` and is not run through a slot. It names the wrapped form instead, so ad-hoc runs queue too.
 - **The reaper** (`ship-reap.sh`) finds servers and browsers a dead worker left behind, by working directory and command line (no process groups, which Claude Code's sandbox refuses).
-- **The worktree gate** (`worktree-gate.py`) keeps a worker's writes, `cd` and `git` inside its own worktree.
+- **The worktree gate** (`worktree-gate.py`) keeps a worker's writes, `cd` and `git` inside the worktrees and context packs (`.claude/worktrees/`, `.claude/ship/`), away from the main checkout.
 
 ## Seen before archived
 
 `change-check.py --final` refuses to let a change be archived while:
 
 - a task is unticked or a gate is still open,
-- a line says something was "not run",
+- a line of a visible change says something was "not run",
 - a **visible** change has no screenshots that exist, each with a description of what it shows,
 - a change that needs a review has no `review.json` with `pass`.
 
@@ -216,6 +217,7 @@ ship:
     scope: UITests/*SmokeTests.swift     # workers run only the matching files their change touched …
     scope_env: SMOKE                     # … passed in this variable; the integrator runs it all
     retry: make ui-smoke-failed          # the second run of a red ui step
+    exclusive: true                      # the ui step needs the machine alone
   bench: make bench                # optional: for performance targets
   hooks:                           # optional: commands tied to a kind of task
     - when: once per change, after the last task and before archive
@@ -227,8 +229,12 @@ ship:
     dir: Website/docs
   release:                         # optional: /release
     run: make deploy
+    site: make deploy-site         # publishes without a new build (--site-only)
     notes: release-notes.html
+    notes_format: html             # html | markdown | text
     tag: build-*
+  design:                          # optional: /design
+    render: make render-board      # renders a variant so the agent can look at it
   parallel: 2                      # /ship-wave workers at once (default 2), a ceiling
   slots: 1                         # heavy checks at once across all worktrees and sessions (default 1)
   heavy: 'make (ci|ui-smoke|bench)|xcodebuild test'   # regex; such a command outside a slot is refused
@@ -242,20 +248,20 @@ ship:
     heavy: opus                    # only spikes, protocols, file formats, journals, perf budgets
     review: opus                   # the reviewer; default: the session's model
   claude_md_budget: 12000          # bytes; CLAUDE.md never grows past it
-  plugin: 1.0.1                    # written by init and /upgrade
+  plugin: 1.0.2                    # written by init and /upgrade
 ```
 
 `CLAUDE.md` holds the doc link (`Product doc:` with a folder or a URL, and optionally `Design canvas:`). `.gitignore` gets `.claude/.doc-push-pending`, `.claude/worktrees/` and `.claude/ship/`. The router's mirror lives inside the git directory and never needs ignoring.
 
 ## Automatic mode (hooks)
 
-The hooks act only in a project whose `CLAUDE.md` has a `Product doc:` line.
+The doc hooks act only in a project whose `CLAUDE.md` has a `Product doc:` line. The heavy-command gate acts wherever `ship.heavy` is set, and the worktree gate inside any `ship-worker`.
 
 | Hook | Script | What it does |
 |---|---|---|
 | SessionStart | `session-start.sh` | Tells the session the project's language and doc backend, the unsynced commits, the decisions and verifications waiting on you, the router's first lines, workers left running, a `CLAUDE.md` over budget, and first of all whether the project is behind the plugin. |
 | PreToolUse (Bash) | `heavy-gate.py` | Refuses a `ship.heavy` command outside a check slot and names the wrapped form. |
-| PreToolUse (writes, Bash) | `worktree-gate.py` | Inside a `ship-worker` only: refuses writes, `cd` and `git` outside its worktree and pack. |
+| PreToolUse (writes, Bash) | `worktree-gate.py` | Inside a `ship-worker` only: refuses writes, `cd` and `git` outside `.claude/worktrees/` and `.claude/ship/`. |
 | PostToolUse (Bash) | `mark-archive.sh` | After `openspec archive`, marks a doc push as pending. |
 | PostToolUse (Docs export) | `doc-snapshot.py hook` | Claude Doc only: stores an exported tab as Markdown and returns one line instead of the whole tab. |
 | Stop | `stop-doc-push.sh` | With a push pending, keeps Claude going once for a silent `/doc-push`. |
@@ -281,7 +287,7 @@ groovio-delivery is opinionated and local. Use it next to these tools, not inste
 - **1.0 is new in public.** The procedures have run for weeks in private, in Slovak, on Claude Docs. The English skills, `/init` and the Markdown doc are covered by script tests but have not yet run end to end with a model. Reports are very welcome.
 - **Markdown doc, inline gate.** When `/ship-change` stops at a gate, the Tracker's `waiting at gate` state is committed on the change branch (with the work in progress), not on the base, so the base still shows `in progress` until the change is integrated.
 - **Markdown doc, `/decide` and `/verify`** commit their doc edits on the base branch without first checking that the checkout is on the base and clean.
-- **Claude Doc, newest-first rows.** `doc-ops.py row --top` (used for Journal › Releases) works only for a Markdown doc. In a Claude Doc that row is written as `doc-sync › references/docs-ops.md` shows.
+- **Claude Doc, newest-first rows.** `doc-ops.py row --top` works only for a Markdown doc. In a Claude Doc a newest-first row (Journal › Releases) is written as `doc-sync › references/docs-ops.md` shows.
 - **`/design`** needs a Design canvas on claude.ai. Without one, boards are image files referenced from Design › Screens.
 
 ## FAQ
@@ -315,13 +321,14 @@ python3 -I tests/test_heavy_gate.py     # heavy-command and worktree gates
 python3 -I tests/test_project_check.py  # is a project up to date
 python3 -I tests/test_doc_scripts.py    # snapshot, mirror, pack, doc-ops, preflight, change-check, init, languages, Markdown doc
 python3 -I tests/test_usage.py          # cost per change
+python3 -I tests/test_wiki.py           # the wiki covers every skill, agent, script, hook and key
 tests/test-hooks.sh                     # hooks, check slots, reaper
 claude plugin validate .
 ```
 
 `evals/` holds model-level checks: routing phrases that must and must not start a lane, and lane procedures, built on `claude plugin eval`. They cost real money; see `evals/README.md`.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how the repo is organised and what a change must keep consistent, and [CHANGELOG.md](CHANGELOG.md) for the history.
+The [wiki](wiki/README.md) documents every lane, agent, script, hook and `ship:` key in depth. See [CONTRIBUTING.md](CONTRIBUTING.md) for how the repo is organised and what a change must keep consistent, and [CHANGELOG.md](CHANGELOG.md) for the history.
 
 ## License
 

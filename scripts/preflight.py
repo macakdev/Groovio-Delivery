@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Everything a lane checks before it starts, in one call and one JSON document.
 
-    preflight.py [--repo DIR] [--text]
+    preflight.py [--repo DIR] [--text] [--allow-old-schema]
 
 Replaces a dozen separate reads (CLAUDE.md, every `ship:` key, git status, the
 state file, the project check, the mirror's age, left-over workers). Read-only.
 
 Keys of the output:
   stops     things without which no lane may go on (missing `Product doc:`, missing required `ship:` keys,
-            the project check's `blocking:` lines); empty = go
+            the project check's `blocking:` lines); empty = go. With --allow-old-schema (route, doc-pull and the quiet doc-push)
+            a doc on an old schema is not a stop: they work without the Inbox's Kind column
   openspec  {found, version, ok, problem}: `problem` stops the lanes that write OpenSpec artifacts
   outdated  the project check's lines (`outdated:` / `blocking:`), as lanes show them before asking
   hints     setup that weakens quality (no ship.ui with boards drawn, no rules, no ci_task, ...); never a stop
@@ -98,7 +99,10 @@ def project_check(repo):
     return [line for line in r.stdout.splitlines() if line.strip()]
 
 
-def collect(repo):
+SCHEMA_LINE = 'blocking: the product doc is on schema'
+
+
+def collect(repo, allow_old_schema=False):
     top = lib.top(repo)
     links = lib.claude_md_links(top)
     ship = lib.ship(top)
@@ -131,7 +135,11 @@ def collect(repo):
                                       f"{'.'.join(map(str, OPENSPEC_MIN))}")
 
     out['outdated'] = project_check(top)
-    out['stops'] += [line for line in out['outdated'] if line.startswith('blocking:')]
+    # An old doc schema stops the lanes that need the Inbox's Kind column. Route, doc-pull and the quiet doc-push
+    # (--allow-old-schema) work without it, so the user sees the state and no archived change is lost before
+    # the migration.
+    out['stops'] += [line for line in out['outdated']
+                     if line.startswith('blocking:') and not (allow_old_schema and line.startswith(SCHEMA_LINE))]
 
     base = (ship or {}).get('base')
     branch = lib.git(top, 'rev-parse', '--abbrev-ref', 'HEAD')
@@ -220,8 +228,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--repo', default=os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
     ap.add_argument('--text', action='store_true')
+    ap.add_argument('--allow-old-schema', action='store_true',
+                    help='route, doc-pull, doc-push: a doc on an old schema is not a stop')
     a = ap.parse_args()
-    o = collect(a.repo)
+    o = collect(a.repo, allow_old_schema=a.allow_old_schema)
     print(text(o) if a.text else json.dumps(o, ensure_ascii=False))
     return 1 if o['stops'] else 0
 

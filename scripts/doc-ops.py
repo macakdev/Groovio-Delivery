@@ -6,8 +6,8 @@ operation by hand (4.7 % of those calls were refused for their shape). This
 script takes the row and column from the Markdown snapshot and prints the
 exact `update` arguments; the model only sends them.
 
-    doc-ops.py cell <Tab> <row key> <Column>=<value> [<Column>=<value> ...] [--table-id ID]
-    doc-ops.py row  <Tab> <key column> <Column>=<value> [...] [--table-id ID] [--top]
+    doc-ops.py cell <Tab> <row key> <Column>=<value> [<Column>=<value> ...] [--table-id ID] [--repo DIR]
+    doc-ops.py row  <Tab> <key column> <Column>=<value> [...] [--table-id ID] [--top] [--repo DIR]
 
 `--top` puts the new row first (a newest-first table such as Journal › Releases); Markdown doc only.
 
@@ -33,7 +33,8 @@ A Markdown doc (`Product doc: <folder>`) has no connector: the same command
 writes the cell or the row into the tab's file and prints `applied: true`.
 
 Exit: 0 printed (or applied); 2 tab, table, row or column not found; 3 nothing
-to change. Standard library only; writes only its own cache, or the Markdown doc.
+to change; 64 an argument that is not `Column=value`. Standard library only;
+writes only its own cache, or the Markdown doc.
 """
 import argparse
 import json
@@ -203,7 +204,7 @@ def main():
 
     state = {}
     try:
-        with open(os.path.join(lib.top(a.repo), '.claude', 'doc-state.json'), encoding='utf-8') as f:
+        with open(lib.doc_state_path(a.repo), encoding='utf-8') as f:
             state = (json.load(f).get('tabs') or {}).get(entry['id']) or {}
     except (OSError, ValueError):
         pass
@@ -218,7 +219,7 @@ def main():
                     f'{{"kind":"search","text":"{a.key if a.cmd == "cell" else table["header"][0]}"}}) shows <table id=\'…\'> around '
                     'the hit; run this command again with --table-id <that id> (it is remembered).')
     if not node:
-        todo.append('The tab body id is not in .claude/doc-state.json: a read of the doc (the tab list) gives files[].content.id.')
+        todo.append('The tab body id is not in the state file (ship.doc_state): a read of the doc (the tab list) gives files[].content.id.')
     if todo:
         out['todo'] = todo
     print(json.dumps(out, ensure_ascii=False))

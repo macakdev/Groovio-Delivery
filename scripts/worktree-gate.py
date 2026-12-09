@@ -9,11 +9,14 @@ through.
 
 Allowed places: <project>/.claude/worktrees/ and <project>/.claude/ship/ (the
 worktrees and the context packs). Refused:
-- Edit/Write/MultiEdit/NotebookEdit of a file anywhere else (the main checkout above all);
+- Edit/Write/MultiEdit/NotebookEdit of a file anywhere else (the main checkout above all), and inside a
+  worktree of its copy of CLAUDE.md or of the Markdown product doc's folder (only the integrator writes them);
 - in Bash, `cd <absolute path>` or `git -C <path>` outside them, and `git` without
   `-C` when no allowed `cd` came before it in the same call (it would run in the
   main checkout).
-Anything it cannot parse or resolve (relative paths, variables) is let through.
+Anything it cannot parse or resolve (relative paths, variables) is let through. It does not tell one
+worker's worktree from another's, and git subcommands (switch, merge, rebase, push) and `openspec archive`
+inside the worktree are left to the worker's prompt.
 """
 import importlib.util
 import json

@@ -33,8 +33,13 @@ PATTERNS = {
 }
 
 
-def slug(path):
-    return re.sub(r"[^A-Za-z0-9]", "-", os.path.abspath(path))
+def session_dir(repo, projects_dir):
+    """The project's transcript folder: named after its path as given or resolved (a symlink); the one that exists."""
+    names = [re.sub(r"[^A-Za-z0-9]", "-", p) for p in (os.path.abspath(repo), os.path.realpath(repo))]
+    for name in names:
+        if os.path.isdir(os.path.join(projects_dir, name)):
+            return os.path.join(projects_dir, name)
+    return os.path.join(projects_dir, names[0])
 
 
 def text_of(content):
@@ -153,6 +158,7 @@ def history(repo, since):
         args.append(f"--since={since}")
     kinds = collections.Counter()
     ev = collections.defaultdict(dict)
+    last_pull = None  # a pull without change-ids (`chore: doc-pull`) counts for the next propose of any change
     for record in git(repo, *args).split("\x1e"):
         parts = record.strip("\n").split("\x1f", 2)
         if len(parts) < 2 or not parts[0].strip().isdigit():
@@ -161,15 +167,20 @@ def history(repo, since):
         body = parts[2] if len(parts) > 2 else ""
         if re.search(r"^Delivery:\s*fix\b", body, re.M):
             kinds["quick-fix (Delivery: fix)"] += 1
-        elif m := re.match(r"chore: doc-(pull|push) (\S+)", s):
+        elif m := re.match(r"chore: doc-(pull|push)\b(.*)", s):
             kinds[f"doc-{m.group(1)}"] += 1
-            ev[m.group(2)].setdefault(m.group(1), t)
+            if m.group(1) == "pull":
+                last_pull = t
+            for cid in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)+", m.group(2)):
+                ev[cid].setdefault(m.group(1), t)
         elif s.startswith("chore:"):
             kinds["chore"] += 1
         elif s.startswith("WIP "):
             kinds["wip-gate"] += 1
         elif m := re.match(r"([a-z0-9-]+): (propose|archive)$", s):
             kinds[m.group(2)] += 1
+            if m.group(2) == "propose" and last_pull is not None:
+                ev[m.group(1)].setdefault("pull", last_pull)
             ev[m.group(1)][m.group(2)] = t if m.group(2) == "archive" else ev[m.group(1)].get("propose", t)
         elif re.match(r"[a-z0-9]+(-[a-z0-9]+)+: ", s):
             kinds["change task"] += 1
@@ -196,7 +207,7 @@ def main():
     ap.add_argument("--samples", type=int, default=3)
     a = ap.parse_args()
     repo = os.path.abspath(a.repo)
-    src = a.sessions or os.path.join(os.path.expanduser("~/.claude/projects"), slug(repo))
+    src = a.sessions or session_dir(repo, os.path.expanduser("~/.claude/projects"))
     print(json.dumps({"repo": repo, "since": a.since, "generatedAt": datetime.now().isoformat(timespec="seconds"),
                       "git": history(repo, a.since), "sessions": sessions(src, a.since, a.samples)},
                      ensure_ascii=False, indent=1))

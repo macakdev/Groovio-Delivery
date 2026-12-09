@@ -200,6 +200,9 @@ held "$proj/.git/groovio-ship.slot.0"
 out=$(cd "$proj" && "$sc" --logs "$L" "q=true")
 check "slot wait is printed apart from the run time" '[ $? -eq 0 ] && printf "%s" "$out" | grep -qE "^q: pass 0m0[0-1]s \(waited 0m0[2-4]s for a slot\)$"'
 wait
+out=$(cd "$proj" && "$sc" --logs "$L" --timeout 0 "r=(env -u SHIP_SLOT -u SHIP_CPUS \"$lock\" run --timeout 20 -- sleep 2 >/dev/null 2>&1 &); sleep 1; exit 1")
+check "a retry that gets no slot is a lock, not red" '[ $? -eq 75 ] && printf "%s" "$out" | grep -q "^r: red, and no slot" && printf "%s" "$out" | grep -q "^verdict: lock$"'
+sleep 3
 rm -f "$tmp/count"
 out=$(cd "$proj" && "$sc" --logs "$L" --retry "ui=echo retry >> $tmp/count" "ui=echo full >> $tmp/count; exit 1")
 check "--retry runs its own command the second time" '[ $? -eq 0 ] && printf "%s" "$out" | grep -q "^ui: flaky" && [ "$(tr "\n" " " < "$tmp/count")" = "full retry " ]'
