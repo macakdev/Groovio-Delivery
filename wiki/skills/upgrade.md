@@ -29,8 +29,9 @@ Not for changing the plugin itself. Not for migrating an old doc schema: a `bloc
 6. It shows the diff and commits on the base branch: `chore: groovio-delivery <version>`.
 7. **Waves.** [`wave-preflight.sh`](../scripts/wave-preflight.md) lists missing allow rules. You are asked once whether to write them.
 8. **Competing skills.** A project skill with a plugin skill's name is shown, and you are asked whether to delete it or rename it.
-9. **Doc.** A doc on an old schema is never fixed here. You are told to run `/groovio-delivery:doc-migrate --dry-run` in a fresh session. Until then the lanes that write the doc stop; `route`, `doc-pull` and the quiet `doc-push` go on without the Inbox's `Kind` column.
-10. The check runs again, and you get the report.
+9. **Cost columns** (1.1). When the Tracker has no `Model`, `Forecast` and `Actual` columns, you are told once that [`/groovio-delivery:readiness`](readiness.md) adds them (with [`doc-ops.py`](../scripts/doc-ops.md) `column`) and fills the Size lines and forecasts of the planned changes. This lane writes nothing to the doc. Without the columns everything works; the forecast and the actual cost are then only in the reports and in each archived change's `## Cost`.
+10. **Doc.** A doc on an old schema is never fixed here. You are told to run `/groovio-delivery:doc-migrate --dry-run` in a fresh session. Until then the lanes that write the doc stop; `route`, `doc-pull` and the quiet `doc-push` go on without the Inbox's `Kind` column.
+11. The check runs again, and you get the report.
 
 ```sh
 python3 -I scripts/project-check.py
@@ -57,7 +58,7 @@ python3 -I scripts/project-check.py --all
 
 ## When a lane finds the project outdated
 
-Every lane that writes runs [`preflight.py`](../scripts/preflight.md) first. If it prints `outdated` lines, the lane stops and asks once:
+Every lane that writes (ship-change, ship-wave and ship-change all, fix, design, decide, verify, release, business-analyst, readiness, doc-push) runs [`preflight.py`](../scripts/preflight.md) first. If it prints `outdated` lines, the lane stops and asks once:
 
 | Option | When offered | What happens |
 |---|---|---|

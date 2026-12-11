@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Kind | Python, standard library |
-| Called by | [`ship-change`](../skills/ship-change.md) (preflight step 5), the [`ship`](../skills/ship.md) integrator (one pack per change of a wave, before the claim), [`design`](../skills/design.md) (with `--stdout`, for a change's context). The [`ship-worker`](../agents/ship-worker.md) and [`ship-reviewer`](../agents/ship-reviewer.md) agents read the pack it wrote. |
+| Called by | [`ship-change`](../skills/ship-change.md) (preflight step 5), the [`ship`](../skills/ship.md) integrator (one pack per change of a wave, before the claim), [`design`](../skills/design.md) (with `--stdout`, for a change's context), [`readiness`](../skills/readiness.md) (`--out <run>/packs/<id>` for its auditors) and [`readiness.py`](readiness.md) (reads the brief through it). The [`ship-worker`](../agents/ship-worker.md) and [`ship-reviewer`](../agents/ship-reviewer.md) agents read the pack it wrote. |
 | Reads | The snapshot (Claude Doc) or the doc's files (Markdown doc): Tracker, Briefs, Requirements, Decisions, Design, Protocol; `openspec/config.yaml`; the project's `CLAUDE.md` (for a Design canvas) |
 | Writes | `<out>/brief.md`, by default `.claude/ship/<change-id>/brief.md` (ignored by git). Nothing with `--stdout`. |
 | Tests | [`tests/test_doc_scripts.py`](../../tests/test_doc_scripts.py) (`MirrorAndPack`, `MarkdownEnglish`) |

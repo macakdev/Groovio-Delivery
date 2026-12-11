@@ -24,6 +24,8 @@ Python scripts run as `python3 -I <plugin root>/scripts/<name>.py`. `-I` keeps t
 | [`change-check.py`](change-check.md) | The self-check of one change, before code and before archive |
 | [`project-check.py`](project-check.md) | Is the project up to date with the plugin? |
 | [`init.py`](init.md) | Detects the stack and writes the setup for `/init` |
+| [`readiness.py`](readiness.md) | What a wave would stop on, change by change; the wave's answers kept for `/ship-wave` |
+| [`genesis.py`](genesis.md) | Checks a genesis plan and renders it as doc tabs |
 
 ## The shared machine
 
@@ -51,4 +53,5 @@ The two gates above are hooks too. All of them: [Hooks](../hooks.md).
 | Script | What it does |
 |---|---|
 | [`usage.py`](usage.md) | What the ship workers cost per change, and the budget check before a spawn |
+| [`forecast.py`](forecast.md) | The forecast of a change, the model router, the actual cost against the forecast, calibration |
 | [`retro.py`](retro.md) | Session and git metrics for `/delivery-retro` |

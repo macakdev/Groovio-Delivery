@@ -216,6 +216,10 @@ def text(r, mirror_path, written_at):
                   items=" · ".join(f"{c['id']} ({p[c['id']]})" for c in ready) or ui("route.nothing")))
     if len(r["wave"]) > 1:
         out.append(ui("route.parallel", items=" ∥ ".join(r["wave"])))
+    # the Tracker's Forecast column (1.1), when the ready changes have one: their sum at API price
+    priced = [float(m.group(1)) for c in ready for m in [re.search(r"\$\s*([\d.]+)", c.get("forecast") or "")] if m]
+    if priced:
+        out.append(ui("route.forecast", usd=f"${sum(priced):.2f}", n=len(priced), total=len(ready)))
     where = f"{v.tab('delivery')} › {v.tab('briefs')}"
     for c in rows["brief"]:
         out.append(ui("route.no_brief", id=c["id"], where=where))

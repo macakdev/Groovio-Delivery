@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Kind | Subagent |
-| Spawned by | [`ship-change`](../skills/ship-change.md) (its Review step) and the integrator of [`ship-wave`](../skills/ship-wave.md) and `/ship-change all` (the [`ship`](../skills/ship.md) skill), when `change-check.py` says `review: required` |
+| Spawned by | [`ship-change`](../skills/ship-change.md) (its Review step) and the integrator of [`ship-wave`](../skills/ship-wave.md) and `/ship-change all` (the [`ship`](../skills/ship.md) skill), when `change-check.py` says `review: required`. Always with the description `review <change-id>`: that is how [`usage.py`](../scripts/usage.md) counts its cost for the change. |
 | Model | `ship.models.review` when set, else the session's model. The agent file has no `model:` line. |
 | Tools | The agent file has no `tools:` line. |
 | Gets | `change`, `checkout` (the worktree or the main checkout), `pack`, `base`, `plugin`, `lang` |
@@ -30,6 +30,8 @@ A change needs a review when it is visible (it names boards, touches `ship.ui.pa
 At most five findings, the worst first. No style, naming or architecture taste. Before writing a blocker it reopens the exact lines and tries to prove it wrong, because a false blocker costs a whole fix round. A blocker names a `file:line` or an image path and the brief line it breaks.
 
 After a fix it looks only at what changed since the `head` it reviewed, checks each blocker again and rewrites `review.json`.
+
+Its calls are part of the change's actual cost in the `## Cost` section, and `forecast.py actual` lists its verdict and findings among the facts behind a difference from the forecast ([Cost](../cost.md)).
 
 ```sh
 python3 -I scripts/change-check.py <change-id> --repo <checkout>

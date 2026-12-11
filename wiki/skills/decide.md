@@ -42,7 +42,7 @@ Status cells go through [`doc-ops.py`](../scripts/doc-ops.md). With a Claude Doc
 
 ## Business-analysis rows
 
-Rows whose text starts with `BA-NN:` come from [`business-analyst`](business-analyst.md). The lane first reads that proposal's handoff block in Product › Business analysis, then offers "Accept", "Accept with changes", "Reject" and "Defer". An accepted proposal is captured as a feature, as [`doc-sync`](doc-sync.md) › Capturing features describes: a requirement, a brief, a Tracker row `proposed` and an Inbox `change` row. A rejected one gets your reason in its row. Nothing is built from a BA row in this lane.
+Rows whose text starts with `BA-NN:` come from [`business-analyst`](business-analyst.md). The lane first reads that proposal's handoff block in Product › Business analysis, then offers "Accept", "Accept with changes", "Reject" and "Defer". An accepted proposal is captured as a feature, as [`doc-sync`](doc-sync.md) › Capturing features describes: a requirement, a brief (its Size line from the proposal's `size`), a Tracker row `proposed` and an Inbox `change` row. A rejected one gets your reason in its row. Nothing is built from a BA row in this lane.
 
 ## Also offered
 

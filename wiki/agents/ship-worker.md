@@ -6,7 +6,7 @@
 |---|---|
 | Kind | Subagent |
 | Spawned by | The integrator of [`ship-wave`](../skills/ship-wave.md) and `/ship-change all` (the procedure is in the [`ship`](../skills/ship.md) skill). Never by you directly. |
-| Model | Picked at each spawn by the rule in the `ship` skill: `ship.models.heavy` (default opus) only for a `spike-*` change, a protocol, file-format or journal change, or a performance budget; everything else `ship.models.default` (default sonnet). The agent file has no `model:` line. |
+| Model | Picked at each spawn by the model router, [`forecast.py`](../scripts/forecast.md) `model`: the Tracker's `Model` cell when you filled it; else `ship.models.heavy` (default opus) only for a `spike-*` change or a brief whose Size line carries the tag `spike`, `protocol`, `format`, `journal` or `performance`; everything else `ship.models.default` (default sonnet). The agent file has no `model:` line. See [Cost](../cost.md). |
 | Tools | The agent file has no `tools:` line. |
 | Gets | `change`, `worktree`, `pack`, `plugin`, `lang`, `resume` (`no`, `apply`, `continue` or your answer to a gate), `verify` |
 | Writes | Code, tests and OpenSpec artifacts in its worktree, on branch `change/<id>`; `<pack>/report.json`; logs in `<pack>/logs/` |
@@ -29,6 +29,8 @@
 6. **Stops before archive** with everything committed. The integrator reviews, archives and merges.
 
 At a gate from the pack, it commits `WIP <id>: gate G<n>`, writes the gate under `## Gate` in `design.md`, sets `"status": "gate"` and ends its turn with the question. The integrator relays it to you and sends back the answer. Everything outside the gates the worker decides itself and records under `## Agent decisions`.
+
+**Pre-answered gates.** The brief's `Pre-answered` line in the pack holds answers you gave before the wave, in [`readiness`](../skills/readiness.md) (for example `G2: may add the package X`). When the situation is the one a line names, the worker applies the answer, records `pre-answered G<n>: <answer>` under `## Agent decisions` and goes on without stopping. It covers only what it names. Money, accounts, contracts, secrets, the data of real users and a security warning are a gate even with a line that seems to cover them. See [Gates and review](../gates-and-review.md#pre-answered-gates).
 
 With `resume: continue` it replaces a worker that died: it keeps what is committed and goes on from the first unticked task.
 
@@ -75,7 +77,7 @@ What the hook does not catch, so only the prompt holds it:
 
 ## Output
 
-`<pack>/report.json`. The integrator creates it at spawn (`agentId`, `startedAt`, `model`, `modelReason`). The worker keeps the fields it did not set. `status` is `proposed`, `ready`, `gate` or `failed`. The full schema is in the [`ship` skill](../../skills/ship/SKILL.md).
+`<pack>/report.json`. The integrator creates it at spawn (`agentId`, `startedAt`, `model`, `modelReason`: `default`, `user`, `spike`, `protocol`, `format`, `journal` or `performance`). The worker keeps the fields it did not set. `status` is `proposed`, `ready`, `gate` or `failed`. The full schema is in the [`ship` skill](../../skills/ship/SKILL.md).
 
 ```json
 {

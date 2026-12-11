@@ -1,7 +1,7 @@
 ---
 name: init
 description: Set a project up for groovio-delivery in one conversation — choose the language everything works in (English, Slovak or any other), where the product doc lives (a Markdown folder in the repo, or a Claude Doc), detect the stack and its check commands, write the ship block, the CLAUDE.md lines, the .gitignore lines and the doc skeleton, verify the heavy-command gate, and commit. The first thing a new user runs.
-when_to_use: The user wants to start using the plugin in a project that is not set up yet (no `Product doc:` line in CLAUDE.md, no `ship:` block) — "set up groovio", "init delivery", "use this plugin here", "start a product doc for this repo", „nastav projekt pre groovio“, „inicializuj delivery“. Also when another lane stopped with "CLAUDE.md has no line Product doc". Not for a project that is already set up (that is /upgrade) and not for changing the plugin itself.
+when_to_use: The user wants to start using the plugin in a project that is not set up yet (no `Product doc:` line in CLAUDE.md, no `ship:` block) — "set up groovio", "init delivery", "use this plugin here", "start a product doc for this repo", „nastav projekt pre groovio“, „inicializuj delivery“. Also when another lane stopped with "CLAUDE.md has no line Product doc". Not for a project that is already set up (that is /upgrade), not for defining a whole new product from an idea (that is genesis, which runs this setup itself) and not for changing the plugin itself.
 argument-hint: "[--lang <code>] [--doc <folder>|claude-doc] [--dry-run]"
 ---
 
@@ -33,7 +33,7 @@ Arguments: `$ARGUMENTS`. Sets up the current repository. The user starting it au
 
 7. **Commit** on the current branch: `git add` the written files and `git commit -m "chore: groovio-delivery <version> (init)"`. Then stamp the sync state, `python3 -I "<plugin root>/scripts/doc-snapshot.py" stamp --pushed HEAD`, and commit the state file alone: `git commit -m "chore: doc-push" -- .claude/doc-state.json` (a commit of only that file is a sync commit, never counted as unsynced work). The checkout must end clean, or the first `/ship-wave` stops on it.
 
-8. **Say what is next**, in the chosen language, in at most four lines: describe the first feature in your own words (it becomes an Inbox `change` row and a requirement), `/groovio-delivery:route` shows what is ready, `/groovio-delivery:ship-change <change-id>` builds one change, `/groovio-delivery:ship-wave` builds several in parallel. A new session is needed for the hooks to see the project (SessionStart).
+8. **Say what is next**, in the chosen language, in at most four lines: describe the first feature in your own words (it becomes an Inbox `change` row and a requirement), or `/groovio-delivery:genesis` to define a whole new product at once, `/groovio-delivery:route` shows what is ready, `/groovio-delivery:ship-change <change-id>` builds one change, `/groovio-delivery:ship-wave` builds several in parallel. A new session is needed for the hooks to see the project (SessionStart).
 
 ## Rules
 

@@ -8,8 +8,15 @@ exact `update` arguments; the model only sends them.
 
     doc-ops.py cell <Tab> <row key> <Column>=<value> [<Column>=<value> ...] [--table-id ID] [--repo DIR]
     doc-ops.py row  <Tab> <key column> <Column>=<value> [...] [--table-id ID] [--top] [--repo DIR]
+    doc-ops.py column <Tab> <key column> <Column> [<Column> ...] [--table-id ID] [--repo DIR]
 
 `--top` puts the new row first (a newest-first table such as Journal › Releases); Markdown doc only.
+
+`column`: adds the columns the table whose header has <key column> does not have yet, after its last
+column, every cell `–` (the optional Tracker columns `model`, `forecast`, `actual`). Columns it already
+has are skipped (exit 3 when there is nothing to add). A Claude Doc: it prints the two steps of
+`references/docs-ops.md` › Add a column (the insert needs the cell ids of the last column, from one
+`view` of the table; then the header cells).
 
 `cell`: the row whose first cell is <row key> (IN-012, R-017, a change-id), in
 the table of <Tab> that holds it. `row`: a new row at the end of the table of
@@ -113,9 +120,54 @@ def apply_markdown(a, name, entry, md, table, row_index, cols, sets):
     return 0
 
 
+def add_columns(a, v, name, entry, md, col_names):
+    """`column`: the missing columns after the table's last one, every cell `–`."""
+    table = lib.find_table(md, col_names(a.key))
+    if not table:
+        return fail(f'tab "{name}" has no table with a column "{a.key}"')
+    labels = [v.label('columns', c) if c in v.en.get('columns', {}) else c for c in a.sets]
+    new = [lab for c, lab in zip(a.sets, labels) if lib.col(table, col_names(c)) is None]
+    if not new:
+        print(json.dumps({'tab': name, 'header': table['header'], 'added': [], 'applied': False}, ensure_ascii=False))
+        return 3
+    width = len(table['header'])
+    if lib.markdown_dir(a.repo):
+        lines = md.split('\n')
+        at = table['line']
+        lines[at] = render(table['header'] + new)
+        lines[at + 1] = render(['---'] * (width + len(new)))
+        for n in range(len(table['rows'])):
+            row = lib._cells(lines[at + 2 + n])
+            cells = row + [''] * (width - len(row))
+            lines[at + 2 + n] = render(cells[:width] + ['–'] * len(new))
+        tmp = entry['path'] + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(lines))
+        os.replace(tmp, entry['path'])
+        print(json.dumps({'tab': name, 'file': entry['id'], 'added': new, 'applied': True}, ensure_ascii=False))
+        return 0
+    table_id = (load_cache(a.repo).get(entry['id']) or {}).get('|'.join(table['header'])) or a.table_id
+    rev = entry.get('rev')
+    steps = []
+    for k, label in enumerate(new):
+        steps.append({'op': 'insert', 'target': {'kind': 'blocks', 'ids': [f'<cell id of row {r}, col {width - 1 + k}>'
+                                                                        for r in range(len(table['rows']) + 1)]},
+                      'side': 'after', 'each': True, 'source': {'as': 'text', 'from': {'kind': 'inline', 'content': ''}}})
+        steps.append({'op': 'replace', 'target': {'kind': 'cell', 'table': table_id or '<TABLE_ID>', 'row': 0,
+                                                  'col': width + k},
+                      'with': {'from': {'kind': 'inline', 'content': label}, 'as': 'text'}})
+    print(json.dumps({'tab': name, 'added': new, 'snapshotRev': rev, 'steps': steps,
+                      'todo': ['One `view` of the table (read with parentId = the table id) gives the cell ids of its '
+                               'last column, header row included: send each insert with them, then the header '
+                               'replace, one column at a time (doc-sync › references/docs-ops.md › Add a column); '
+                               'fill the new body cells with `–` by `doc-ops.py cell` after a fresh export.']},
+                     ensure_ascii=False))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=('cell', 'row'))
+    ap.add_argument('cmd', choices=('cell', 'row', 'column'))
     ap.add_argument('tab')
     ap.add_argument('key')
     ap.add_argument('sets', nargs='+')
@@ -123,10 +175,11 @@ def main():
     ap.add_argument('--top', action='store_true')
     ap.add_argument('--repo', default=os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
     a = ap.parse_args()
-    try:
-        sets = pairs(a.sets)
-    except ValueError as e:
-        return fail(f'"{e}" is not Column=value', 64)
+    if a.cmd != 'column':
+        try:
+            sets = pairs(a.sets)
+        except ValueError as e:
+            return fail(f'"{e}" is not Column=value', 64)
 
     v = lib.vocab(a.repo)
     # A tab or column may be given by its key (`tracker`, `state`) or by its label in the doc's language.
@@ -138,6 +191,8 @@ def main():
     md = lib.read_tab(a.repo, name, tabs)
     if md is None:
         return fail(f'tab "{a.tab}" is not in the snapshot: export it (doc-sync › Snapshot)')
+    if a.cmd == 'column':
+        return add_columns(a, v, name, entry, md, col_names)
 
     table = row_index = None
     if a.cmd == 'cell':

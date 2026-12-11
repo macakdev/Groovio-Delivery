@@ -231,7 +231,8 @@ def skeleton(v, today):
                   + table(v, 'board', 'file', 'r', 'route', 'note'),
         'protocol': f"\n## {s('gates')}\n\n{nothing}\n\n## {s('checks')}\n\n{nothing}\n\n"
                     f"## {s('verifications')}\n\n{nothing}\n",
-        'tracker': '\n' + table(v, 'change_id', 'capability', 'r', 'depends_on', 'state', 'commit', 'date', 'wave', 'boards'),
+        'tracker': '\n' + table(v, 'change_id', 'capability', 'r', 'depends_on', 'state', 'commit', 'date', 'wave', 'boards',
+                                'model', 'forecast', 'actual'),
         'journal': f"\n## {s('releases')}\n\n" + table(v, 'build', 'date', 'changes', 'fixes', 'note'),
     }
     out = {}

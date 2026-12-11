@@ -41,6 +41,26 @@ def brief_ids(briefs):
     return out
 
 
+SIZE_TAGS = ('spike', 'protocol', 'format', 'journal', 'performance')
+
+
+def brief_sizes(briefs, v):
+    """{change-id: (size, tag)} from each brief's `**Size:** S|M|L [(tag)]` line (the project's label)."""
+    label = '|'.join(re.escape(f) for f in v.forms('brief', 'size'))
+    line = re.compile(r'\*\*(?:' + label + r'):?\*\*:?\s*([SML])\b(?:\s*\(\s*([a-z]+)\s*\))?', re.I)
+    out = {}
+    for _, title, start, end in lib.sections(briefs):
+        m = re.search(r'`([a-z0-9]+(?:-[a-z0-9]+)+)`', title)
+        cid = m.group(1) if m else lib.clean(title)
+        if not SLUG.fullmatch(cid or ''):
+            continue
+        s = line.search(lib.section_text(briefs, start + 1, end))
+        if s:
+            tag = (s.group(2) or '').lower()
+            out[cid] = (s.group(1).upper(), tag if tag in SIZE_TAGS else '')
+    return out
+
+
 def build(repo):
     v = lib.vocab(repo)
     c_ = v.col
@@ -52,6 +72,7 @@ def build(repo):
     no_board = {f.lower() for f in v.forms('terms', 'no_board')}
     not_drawn = re.compile('|'.join(re.escape(f) for f in v.forms('terms', 'not_drawn')), re.I)
     briefs = brief_ids(md['briefs']) if md['briefs'] is not None else None
+    sizes = brief_sizes(md['briefs'], v) if md['briefs'] is not None else {}
     warnings = []
 
     priorities, r_boards = {}, {}
@@ -91,6 +112,8 @@ def build(repo):
 
     wave_i = lib.col(tracker, c_('wave'))
     boards_i, deps_i = lib.col(tracker, c_('boards')), lib.col(tracker, c_('depends_on'))
+    # optional columns (1.1): the user's model override, the forecast and the actual cost
+    extra = {k: lib.col(tracker, c_(k)) for k in ('model', 'forecast', 'actual')}
     changes = []
     for row in tracker['rows']:
         cid = lib.cell(tracker, row, c_('change_id'))
@@ -115,6 +138,11 @@ def build(repo):
              'boards': mine}
         if briefs is not None:
             c['brief'] = cid in briefs
+        if cid in sizes:
+            c['size'], c['tag'] = sizes[cid]
+        for k, i in extra.items():
+            if i is not None and i < len(row) and lib.clean(row[i]) not in lib.NONE:
+                c[k] = lib.clean(row[i])
         changes.append(c)
 
     ad_changes = {}

@@ -9,7 +9,7 @@
 A [Claude Code](https://claude.com/claude-code) plugin that turns a living product doc into shipped, reviewed and merged changes.<br>
 It builds one change at a time or a whole wave of them in parallel git worktrees, and your laptop stays usable while it does.
 
-[![Version](https://img.shields.io/badge/version-1.0.2-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs)
 [![Built on OpenSpec](https://img.shields.io/badge/built%20on-OpenSpec-6b5bd2)](https://github.com/Fission-AI/OpenSpec)
@@ -37,7 +37,8 @@ Coding agents write code well. Delivery is where they get stuck:
 | Parallel agents run eight test suites at once, and the machine crawls. | **Check slots** shared by every worktree and session. A hook refuses heavy commands that skip the queue. |
 | "Tests are green" while the screen is broken. | A visible change needs **screenshots the agent actually looked at**. A fresh reviewer reads the brief, the diff and the evidence, never the builder's reasoning. |
 | The agent's work ends at a PR, and a human integrates it. | The **integrator** rebases, runs the full checks, archives the spec and fast-forwards your base branch, one change at a time. |
-| You learn what it cost from the bill. | `usage.py` shows the **cost per change** and a budget check runs before every worker is spawned. |
+| You learn what it cost from the bill. | Every change has a **forecast before it is built** and its **actual cost after**, with the reason when the two differ. A budget check runs before every worker is spawned. |
+| A wave stops at 2 a.m. on a question you could have answered at 6 p.m. | `/readiness` finds what would stop it and settles it with you **before** the wave, writing the answers into the briefs. |
 | Spec, tickets and code drift apart. | The product doc is the source of intent, and every merge writes the state back to it. |
 
 <p align="center"><img src="assets/specification.svg" width="100%" alt="Specification: one product doc in your language, read by scripts; only truly ready changes start; worktrees and check slots keep the machine usable; seen before archived; about 2k characters of context instead of 200k and more; dollars per change, measured."></p>
@@ -86,8 +87,11 @@ It then detects your stack (Make, npm/pnpm/yarn/bun, Go, Cargo, pytest, Xcode, G
 > Add export to PDF, with the file named after the document.
 > what's next?                                ← /route
 > /groovio-delivery:ship-change next          ← one change, end to end
+> /groovio-delivery:readiness                 ← settle every question of a wave now, see its cost
 > /groovio-delivery:ship-wave --parallel 3    ← every ready change, three at a time
 ```
+
+**Starting a new product?** `/groovio-delivery:genesis` takes it from an idea to a planned first phase: it researches, sets up the project and the skeleton, writes the doc, and forecasts the cost of building it.
 
 **Requirements:** Claude Code, `git`, `python3` (standard library only), `bash`, `jq` and the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) 2.0 or newer. Tested on macOS; Linux is untested and contributions are welcome. For a Claude Doc you also need the Claude Docs connector.
 
@@ -122,7 +126,9 @@ Every lane is a skill. Type its name, or just say what you want: "what's next?" 
 | Lane | What it does |
 |---|---|
 | `/groovio-delivery:init` | Sets up a project: language, doc backend, stack detection, `ship:` block, doc skeleton, heavy-command gate. |
+| `/groovio-delivery:genesis [--no-market] [--from <file>]` | A new product from an idea to a first phase ready to build: four researchers in parallel (market, scope, architecture, design), a fresh critic, one checkpoint with you, the skeleton and its check, a planner that cuts the phase into changes with briefs, a forecast, then `readiness`. |
 | `/groovio-delivery:route [--parallel N] [<id>]` | Read-only: what is ready, what waits on a decision, a brief, a design or a dependency; the critical path; a parallel wave; Inbox drift. |
+| `/groovio-delivery:readiness [<id> …]` | Before a wave: every gap a worker would stop on (briefs, sizes, decisions, boards, likely gates), settled with you in one sitting and written into the briefs as pre-answers, plus what the wave will cost. |
 | `/groovio-delivery:ship-change <id \| R-NNN \| IN-NNN \| next \| all \| text>` | One change from nothing to merged, inline: preflight, propose from the brief, self-check, apply, verify, evidence and review, archive, local fast-forward. Never pushes. |
 | `/groovio-delivery:ship-wave [--parallel N] [--until-empty] [--dry-run] [<id> …]` | Ready changes side by side: a fresh worker per change in its own worktree, integrated one at a time on the base branch. |
 | `/groovio-delivery:fix <what>` | A quick fix on the base branch with checks, no OpenSpec; recorded through commit trailers. |
@@ -187,14 +193,12 @@ Parallel agents are only useful while your computer keeps up:
 
 A change is visible when it names boards, touches `ship.ui.paths`, or says it has no board. Changes that remove or shrink tests, touch check scripts or touch sensitive files (auth, secrets, payments, entitlements, `ship.review.paths`) need a review. The `ship-reviewer` agent runs in a fresh context. It reopens every candidate blocker and tries to disprove it before writing it down, because a false blocker costs a whole fix round.
 
-## Know what it costs
+## Know what it costs: before, during and after
 
-`scripts/usage.py` reads Claude Code's own transcripts and prints:
-
-- the cost of every worker per change (models, calls, end context, price at API rates),
-- the heaviest 5-hour window per day.
-
-With `ship.budget: 150` set, the integrator runs `usage.py --window --budget 150` before every spawn. At the budget it starts nothing new and asks you.
+- **Before** (`scripts/forecast.py estimate`): every planned change gets a forecast in dollars at API price and in tokens. It comes from the brief's Size line (S, M, L), the model and whether the change is visible. Until a project has its own history, the priors come from measured changes (99 in 2026-11; the Sonnet prices from the 24 built by two workers). After 5 archived changes per bucket (this project's, or pooled from your other projects), the project's own data replaces the priors. A wave's forecast adds the range, the critical path, the rounds and the 5-hour windows at your budget.
+- **Which model** (`forecast.py model`): Sonnet by default. The heavy model goes only to spikes, protocols, file formats, journals and performance budgets, or to whatever you write into the Tracker's `Model` cell. "It's big" is never a reason: an Opus worker cost about 3.5 times a Sonnet one.
+- **During:** with `ship.budget: 150` the integrator runs `usage.py --window --budget 150` before every spawn and starts nothing new at the budget. `/readiness` shows how many such windows the wave needs and agrees the 5-hour cap for that wave with you up front.
+- **After** (`forecast.py actual`): before archive, every change gets a `## Cost` section in its `design.md`: the frozen forecast, what its workers and reviewer really cost (`usage.py --change`), and the variance. Beyond ±30 % either way the lane names a category (scope, rework, gate, restart, context, model, estimate, env) and the reason. The Shipped block and the Tracker's `Actual` column show it. `forecast.py calibrate` and `/delivery-retro` turn the reasons into lessons.
 
 ## Configuration
 
@@ -247,8 +251,10 @@ ship:
     default: sonnet
     heavy: opus                    # only spikes, protocols, file formats, journals, perf budgets
     review: opus                   # the reviewer; default: the session's model
+  forecast:
+    variance: 30                   # %, either way: beyond it a change's ## Cost names a category and a reason
   claude_md_budget: 12000          # bytes; CLAUDE.md never grows past it
-  plugin: 1.0.2                    # written by init and /upgrade
+  plugin: 1.1.0                    # written by init and /upgrade
 ```
 
 `CLAUDE.md` holds the doc link (`Product doc:` with a folder or a URL, and optionally `Design canvas:`). `.gitignore` gets `.claude/.doc-push-pending`, `.claude/worktrees/` and `.claude/ship/`. The router's mirror lives inside the git directory and never needs ignoring.
@@ -302,7 +308,7 @@ Never. It merges into your local base branch with a fast-forward. Pushing is you
 Anything with a command line check works. `init` detects Make, npm/pnpm/yarn/bun, Go, Cargo, pytest, Xcode and Godot, and asks when it can't tell.
 
 **How much does a wave cost?**
-It depends on the size of your changes and the model. Measure it: `python3 -I scripts/usage.py` after your first wave, then set `ship.budget`. Workers default to Sonnet, and Opus is used only where the `ship` skill's narrow rule says it pays.
+Ask before you run it: `/readiness` prints the forecast of the wave (dollars at API price, tokens, range, 5-hour windows). Measured on 24 changes built by two Sonnet workers, a change cost $1.58 at p25, $2.51 at the median and $3.79 at p75. Workers default to Sonnet, and Opus is used only where the router's narrow rule says it pays. After the wave, `forecast.py calibrate` shows how far off the forecasts were, and your own numbers replace the priors.
 
 **What if a worker dies or the session restarts?**
 Every worker keeps a `report.json`. SessionStart lists the ones left running, and `/ship-wave` resumes them. A worker that had only proposed gets a fresh apply worker.

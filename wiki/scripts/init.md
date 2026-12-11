@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Kind | Python, standard library |
-| Called by | The [`init`](../skills/init.md) lane (step 1 `detect`, then `apply`, or `apply --dry-run`). [`project-docs`](../skills/project-docs.md) describes the skeleton it creates. |
+| Called by | The [`init`](../skills/init.md) lane (step 1 `detect`, then `apply`, or `apply --dry-run`); the [`genesis`](../skills/genesis.md) lane (`detect` first, then the setup, and at its skeleton step the check commands the skeleton brings as `--set ci=…`; a `ship:` block that exists already has only those keys edited). [`project-docs`](../skills/project-docs.md) describes the skeleton it creates. |
 | Reads | The repo: `Makefile`, `package.json` and lock files, `./check`, `go.mod`, `Cargo.toml`, Python project files, Xcode/Swift files, `project.godot`, git branches; `CLAUDE.md`, `openspec/config.yaml`, `.gitignore`; the plugin's `plugin.json` and `locale/` |
 | Writes | `detect`: nothing. `apply`: `CLAUDE.md`, `openspec/config.yaml`, `.gitignore`, `.claude/doc-state.json`, and for a Markdown doc the doc folder (one file per tab and a `README.md`). Nothing with `--dry-run`. It does not commit. |
 | Tests | [`tests/test_doc_scripts.py`](../../tests/test_doc_scripts.py) (`Init`, `QuickStart`) |
@@ -66,7 +66,7 @@ For a Markdown doc, one file per tab, labelled in the project's language, each w
 05-Delivery.md  05.1-Protocol.md  05.2-Tracker.md  05.3-Briefs.md  06-Roadmap.md  07-Knowledge.md  08-Journal.md
 ```
 
-(English names shown.) See [Product doc](../product-doc.md).
+(English names shown.) The Tracker's header is `Change-id | Capability | R | Depends on | Status | Commit | Date | Wave | Boards | Model | Forecast | Actual`: the last three are the cost columns ([Cost](../cost.md)). See [Product doc](../product-doc.md).
 
 ## Output
 

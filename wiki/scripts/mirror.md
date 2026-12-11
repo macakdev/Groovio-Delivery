@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Kind | Python, standard library |
-| Called by | The lanes after each snapshot: [`route`](../skills/route.md), [`doc-pull`](../skills/doc-pull.md), [`doc-push`](../skills/doc-push.md), [`decide`](../skills/decide.md), [`verify`](../skills/verify.md), [`ship-change`](../skills/ship-change.md), the [`ship`](../skills/ship.md) integrator, [`doc-migrate`](../skills/doc-migrate.md); the rules are in [`doc-sync`](../skills/doc-sync.md). [`pack.py`](pack.md) imports its `build()`. |
+| Called by | The lanes after each snapshot: [`route`](../skills/route.md), [`doc-pull`](../skills/doc-pull.md), [`doc-push`](../skills/doc-push.md), [`decide`](../skills/decide.md), [`verify`](../skills/verify.md), [`ship-change`](../skills/ship-change.md), the [`ship`](../skills/ship.md) integrator, [`doc-migrate`](../skills/doc-migrate.md), [`readiness`](../skills/readiness.md), [`genesis`](../skills/genesis.md); the rules are in [`doc-sync`](../skills/doc-sync.md). [`pack.py`](pack.md), [`forecast.py`](forecast.md) and [`readiness.py`](readiness.md) import its `build()`. |
 | Reads | The snapshot (Claude Doc) or the doc's files (Markdown doc): Tracker, Map (its Inbox), Requirements (Overview), Design (Screens), Decisions, Briefs |
 | Writes | `<git common dir>/groovio/tracker.json` (never committed). Nothing with `--print`. |
 | Tests | [`tests/test_doc_scripts.py`](../../tests/test_doc_scripts.py) (`MirrorAndPack`, `MarkdownEnglish`), [`tests/test_route.py`](../../tests/test_route.py) |
@@ -32,6 +32,8 @@ Tabs, columns and values are found under the labels of the project's language (`
 - **Depends on.** Only change-ids (`a-b` slugs) count. Anything else (an `R-009`, a note) goes into `warnings`.
 - **Boards.** From the Tracker's Boards column. A board title that holds a comma is joined back when Design › Screens knows it. `no board` (in the project's words) means none. A Tracker without a Boards column takes the boards of the requirements the change delivers.
 - **Brief.** `brief` is true when a heading in Delivery › Briefs holds the change-id (in code ticks, or alone). Without a Briefs tab in the snapshot the key is left out.
+- **Size.** From the brief's `**Size:** S|M|L (tag)` line (under the project's label): `size` is `S`, `M` or `L`, and `tag` the word in brackets when it is one of `spike`, `protocol`, `format`, `journal`, `performance`, else empty. A brief without the line leaves both keys out.
+- **Cost columns.** When the Tracker has the optional `Model`, `Forecast` or `Actual` column, a filled cell (not `–`) becomes `model`, `forecast` or `actual`, as written. [`forecast.py`](forecast.md) reads `size`, `tag` and `model`; [`route.py`](route.md) sums `forecast`.
 - **Priorities.** `R-NNN` → `P0`–`P3` from Requirements › Overview.
 - **Drawn boards.** Rows of Design › Screens with a File that is not empty and not marked `not drawn`.
 - **Inbox.** Open rows of the Inbox (or of Map, when there is no Inbox tab): `IN-NNN` rows whose Status is not `done` or `rejected`. A `decision` row that cites an `AD-NN` also names the changes that decision lists in Decisions.
@@ -53,7 +55,8 @@ The file (schema 2):
  "snapshotAt": {"Tracker": "2026-11-04T10:11:40+01:00"},
  "changes": [
   {"id": "add-export", "capability": "export", "r": ["R-002"], "dependsOn": ["add-base"],
-   "state": "proposed", "stateLabel": "proposed", "wave": "2", "boards": ["Export.Dialog"], "brief": true}
+   "state": "proposed", "stateLabel": "proposed", "wave": "2", "boards": ["Export.Dialog"], "brief": true,
+   "size": "M", "tag": "", "forecast": "M · sonnet · $3.00"}
  ],
  "priorities": {"R-002": "P0"},
  "boards": ["Export.Dialog"],

@@ -1,6 +1,6 @@
 # Getting started
 
-> Install the plugin, set up a project with `/groovio-delivery:init`, capture a feature, and ship it: one change first, then a wave.
+> Install the plugin, set up a project with `/groovio-delivery:init` (or define a new product from an idea with `/groovio-delivery:genesis`), capture a feature, and ship it: one change first, then a wave, prepared with `/groovio-delivery:readiness`.
 
 ## Requirements
 
@@ -41,6 +41,16 @@ It detects the stack (Make, npm/pnpm/yarn/bun, Go, Cargo, pytest, Xcode, Godot),
 
 Have a look at `openspec/config.yaml` afterwards. Every key is explained in [Configuration](configuration.md).
 
+### A new product from an idea
+
+When there is no product yet, only an idea, run this instead of `init`:
+
+```text
+/groovio-delivery:genesis
+```
+
+[`genesis`](skills/genesis.md) asks about the business side once (what it is, who uses it and who pays, platforms and constraints, what exists), together with the setup questions `init` would ask (language, where the doc lives, a canvas) when the project is not set up yet. Then four researchers work in parallel: market and demand, requirements and the smallest first phase, architecture and stack, design. A fresh critic attacks the synthesis, and you see it at one checkpoint where you pick the stack and the cut of the first phase. After that it makes the skeleton, sets the project up with the skeleton's check command (green on the bare skeleton), plans the first phase as changes with briefs and sizes, forecasts what building it will cost, writes everything into the doc, and ends with `readiness`. `--no-market` skips the market research; `--dry-run` writes nothing outside its run folder.
+
 ## 3. Capture a feature
 
 Say what you want, in chat:
@@ -71,7 +81,13 @@ Add `--dry-run` to see what would run without running it.
 
 ## 6. Ship a wave
 
-Once single changes go through cleanly:
+Once single changes go through cleanly, get the Tracker ready first:
+
+```text
+> /groovio-delivery:readiness
+```
+
+[`readiness`](skills/readiness.md) audits every change the router could start: missing brief lines and sizes, open decisions, undrawn boards, checks only you can do, and the gates a worker would probably stop on (a new dependency, an account). It asks all of it in one sitting, writes the answers into the briefs (including gates answered in advance), and shows what the wave will cost in dollars, tokens and 5-hour windows. After that a wave asks you only what must never be decided for you.
 
 ```text
 > /groovio-delivery:ship-wave --parallel 3
@@ -84,8 +100,8 @@ Once single changes go through cleanly:
 - [`/groovio-delivery:verify`](skills/verify.md): the checks only you can do, on a device or with real data.
 - [`/groovio-delivery:release`](skills/release.md): release notes, your release command, one Journal row.
 - [`/groovio-delivery:delivery-retro`](skills/delivery-retro.md): how delivery went, with numbers. Every two weeks is a good rhythm.
-- `python3 -I scripts/usage.py` (in the plugin) after your first wave, then set `ship.budget` ([Cost](cost.md)).
+- `python3 -I scripts/usage.py` (in the plugin) after your first wave, then set `ship.budget` ([Cost](cost.md)). Every archived change keeps its actual cost next to its forecast; after five changes of a kind, the forecasts calibrate on them.
 
 ## Updating the plugin
 
-After an update, [`project-check.py`](scripts/project-check.md) tells each session whether the project is behind. A minor version may ask you to run `/groovio-delivery:upgrade` in each project; a patch never does. Restart running sessions after an update: skills and hooks load at session start.
+After an update, [`project-check.py`](scripts/project-check.md) tells each session whether the project is behind. A minor version may ask you to run `/groovio-delivery:upgrade` in each project; a patch never does. A project from before 1.1 gets the Tracker's cost columns and its briefs' Size lines from `/groovio-delivery:readiness`. Restart running sessions after an update: skills and hooks load at session start.

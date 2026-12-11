@@ -20,7 +20,7 @@
 - You have several apps and want to know which ones to keep investing in (`portfolio`).
 - A previous report exists and you want the delta and the status of accepted proposals (`re-audit`).
 
-Not for a brand-new idea without a product: that is an idea analysis outside this plugin. Not for what to ship next: use [`route`](route.md). Not for answering decisions that already wait: use [`decide`](decide.md).
+Not for a brand-new idea without a product: that is [`genesis`](genesis.md). Not for what to ship next: use [`route`](route.md). Not for answering decisions that already wait: use [`decide`](decide.md).
 
 ## What happens
 
@@ -52,11 +52,12 @@ The full procedure, the evidence ladder, the scoring rules and the report skelet
 
 ## After you decide
 
-[`/decide`](decide.md) offers each `BA-NN` row with Accept, Accept with changes, Reject and Defer. An accepted proposal becomes a requirement, a brief, a Tracker row and an Inbox `change` row through [`doc-sync`](doc-sync.md). Only then can [`ship-change`](ship-change.md) build it. A rejected one is not proposed again by `re-audit` without new evidence.
+[`/decide`](decide.md) offers each `BA-NN` row with Accept, Accept with changes, Reject and Defer. An accepted proposal becomes a requirement, a brief (its Size line from the handoff block's `size`), a Tracker row and an Inbox `change` row through [`doc-sync`](doc-sync.md). Only then can [`ship-change`](ship-change.md) build it. A rejected one is not proposed again by `re-audit` without new evidence.
 
 ## Related
 
 - [`ba-critic`](../agents/ba-critic.md): the critic and its `critique.md`.
+- [`genesis`](genesis.md): the same research for a product that does not exist yet.
 - [`decide`](decide.md), [`doc-sync`](doc-sync.md): how a proposal reaches code.
 - [Product doc](../product-doc.md): Product, Inbox and Journal.
 - [Gates and review](../gates-and-review.md): why fresh contexts review work.

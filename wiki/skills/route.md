@@ -39,6 +39,7 @@ Not for building anything: `route` names the next lane and stops. Use [`ship-cha
 |---|---|---|
 | Ready | `proposed`, every dependency archived, every board drawn, no open decision names it | `/groovio-delivery:ship-change <id>` |
 | Parallel | Ready changes that share no capability, requirement or board | `/groovio-delivery:ship-wave --parallel N` |
+| Forecast | The sum of the Tracker's `Forecast` cells of the ready changes, and how many of them have one. Only when the Tracker has that column. | [`/groovio-delivery:readiness`](readiness.md) before a wave |
 | No brief | Dependencies archived, but Delivery › Briefs has no brief for it. It is never started. | Write the brief |
 | Waiting on you | An open `decision` Inbox row names it | [`/groovio-delivery:decide`](decide.md) |
 | Waiting on design | A board it names is not drawn yet | [`/groovio-delivery:design <id>`](design.md) |
@@ -60,3 +61,4 @@ The labels are printed in the project's language. See [Languages](../languages.m
 - [Product doc](../product-doc.md): where the Tracker, Briefs and Inbox live.
 - [`route.py`](../scripts/route.md), [`mirror.py`](../scripts/mirror.md): the scripts behind this lane.
 - [`ship`](ship.md): how a wave uses the router's Parallel list.
+- [Cost](../cost.md): where the Forecast cells come from.

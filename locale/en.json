@@ -7,6 +7,7 @@
     "inbox_archive": "Inbox archive",
     "product": "Product",
     "business_analysis": "Business analysis",
+    "discovery": "Discovery",
     "requirements": "Requirements",
     "architecture": "Architecture",
     "decisions": "Decisions",
@@ -70,6 +71,9 @@
     ],
     "boards": "Boards",
     "originally": "Originally",
+    "model": "Model",
+    "forecast": "Forecast",
+    "actual": "Actual",
     "build": "Build",
     "changes": "Changes",
     "fixes": "Fixes",
@@ -128,7 +132,9 @@
     "done_when": "Done when",
     "verification": "Verification",
     "decisions": "AD",
-    "boards": "Boards"
+    "boards": "Boards",
+    "size": "Size",
+    "pre_answered": "Pre-answered"
   },
   "header": {
     "authority": "Authority",
@@ -166,6 +172,7 @@
     "route.ready": "Ready ({n}): {items}",
     "route.nothing": "nothing",
     "route.parallel": "Parallel:     {items} — no shared capability, R or board; propose checks the files",
+    "route.forecast": "Forecast:     ready ≈ {usd} ({n} of {total} with a forecast) — /readiness before a wave",
     "route.no_brief": "No brief:     {id} — {where} has no brief for it; write one or say “write the brief for {id}”",
     "route.decision": "Waiting on you: {id} → {rows}{extra} (/decide)",
     "route.decision_board": "; board missing: {boards}",

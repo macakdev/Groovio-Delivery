@@ -1,12 +1,12 @@
 # usage.py
 
-> What a project's work costs, read from Claude Code's own transcripts: per change (the ship workers only) and per day (every session of the project). With `--window --budget` it is the budget check the integrator runs before every worker it spawns.
+> What a project's work costs, read from Claude Code's own transcripts: per change (its ship workers, with its reviewers beside them) and per day (every session of the project). With `--change` it is the actual cost of one change, workers and reviewers or the session that built it inline. With `--window --budget` it is the budget check the integrator runs before every worker it spawns.
 
 | | |
 |---|---|
 | Kind | Python, standard library |
-| Called by | The [`ship`](../skills/ship.md) integrator (`--window --budget` before each spawn, with `ship.budget`); the [`delivery-retro`](../skills/delivery-retro.md) lane (per change and per day); you, after a wave (README › FAQ) |
-| Reads | Claude Code's transcripts under `~/.claude/projects/` (or `--projects-dir`): the main sessions `<session>.jsonl` and their subagents `<session>/subagents/*.jsonl` with `*.meta.json` |
+| Called by | The [`ship`](../skills/ship.md) integrator (`--window --budget` before each spawn, with `ship.budget`); [`forecast.py`](forecast.md) `actual`, which imports its `--change` measurement for the `## Cost` section; the [`delivery-retro`](../skills/delivery-retro.md) lane (per change and per day); you, after a wave (README › FAQ) |
+| Reads | Claude Code's transcripts under `~/.claude/projects/` (or `--projects-dir`): the main sessions `<session>.jsonl` and their subagents `<session>/subagents/*.jsonl` with `*.meta.json`. With `--change`, also the project's `git log`. |
 | Writes | Nothing |
 | Tests | [`tests/test_usage.py`](../../tests/test_usage.py) |
 | Source | [`scripts/usage.py`](../../scripts/usage.py) |
@@ -16,6 +16,7 @@
 ```sh
 python3 -I scripts/usage.py [--repo DIR] [--since YYYY-MM-DD] [--projects-dir DIR] [--json]
 python3 -I scripts/usage.py --window [HOURS] [--budget USD] [--projects-dir DIR]
+python3 -I scripts/usage.py --change <change-id> [--repo DIR] [--projects-dir DIR] [--json]
 ```
 
 | Option | Meaning |
@@ -26,6 +27,7 @@ python3 -I scripts/usage.py --window [HOURS] [--budget USD] [--projects-dir DIR]
 | `--json` | Machine-readable output instead of the tables. |
 | `--window [HOURS]` | Only the last HOURS (default 5), **every project of the account**; one line. `--repo` and `--since` are not used. |
 | `--budget USD` | With `--window`: compare with this amount at API price; exit 1 when it is reached. Ignored without `--window`; `0` means no check. |
+| `--change ID` | What one change cost so far, over its whole history (`--since` is not used): its workers and reviewers, or, for a change built inline, the main sessions that worked on it. One line, or one JSON object with `--json`. |
 
 ## What it counts
 
@@ -43,12 +45,19 @@ Each API call is counted once, though a transcript writes one call on several li
 
 How a subscription counts usage is not published. Compare weights with each other (before and after a plugin change), not with a bill.
 
-**usd** is Claude Code's own API price of a session: the `totalCostUSD` of the session's `cost-state` lines in the main transcript (subagents included; the script takes the highest, as the value only grows), spread over that session's calls by weight. It is what the same work would cost on the API. It is **not a bill**. A session without a `cost-state` line counts as $0.
+**usd** is Claude Code's own API price of a session: the `totalCostUSD` of the session's `cost-state` lines in the main transcript (subagents included; the script takes the highest, as the value only grows), spread over that session's calls by weight. It is what the same work would cost on the API. It is **not a bill**.
+
+A session without a `cost-state` line (one still running, or cut off) is priced at the median USD per weight unit of the project's other sessions (those with more than 100k weight), else at `FALLBACK_RATE`: $3.18 per million weight, the median of 252 sessions measured in November and December 2026 (p10 2.46, p90 4.00). A change priced this way is marked `est` (`usdEstimated` with `--change`). `--window` prices such sessions the same way, with the median of the sessions it reads.
+
+**tok** is the raw token count of a call: input, cache write, cache read and output added up. Most of it is cache reads, so it says little about price; it is what a usage limit sees.
 
 ## What it covers, and what it does not
 
-- **Per change:** only subagents whose `agentType` ends in `ship-worker`. The change id is the second word of the worker's description (`ship <id>` or `ship <id> apply`; anything else is `?`). Per change: the number of workers, their models, the calls, the context a worker ended with (the largest, when a change had several workers) and the weight and usd.
-- **Not counted per change:** the main session, that is the integrator's own work on the change (rebase, checks, integration, doc writes), and the [`ship-reviewer`](../agents/ship-reviewer.md) and other agents. The per-change numbers are the workers' cost, not the full cost of a change.
+- **Per change, workers:** subagents whose `agentType` ends in `ship-worker`. The change id is the second word of the worker's description (`ship <id>` or `ship <id> apply`; anything else is `?`). Per change: the number of workers, their models, the calls, the context a worker ended with (the largest, when a change had several workers), the weight, usd and tok. Only changes with at least one worker are listed.
+- **Per change, reviewers:** subagents whose `agentType` ends in `ship-reviewer` and whose description is `review <id>` (how [`ship-change`](../skills/ship-change.md) and the [`ship`](../skills/ship.md) integrator spawn them). They are counted for that change under `review` in the JSON, beside the workers; the table shows the workers only. `--change` adds them to the total.
+- **Not counted per change:** the integrator's main session (rebase, checks, integration, doc writes) and other agents. In a wave, the per-change numbers are the cost of the workers and reviewers, not of the integrator's work on the change.
+- **`--change`, a change with workers** (`mode: wave`): its workers and reviewers, nothing else.
+- **`--change`, a change built inline** (`mode: inline`): a change without workers was built in a main session by [`ship-change`](../skills/ship-change.md). Its calls are those of the project's main transcripts between the claim commit (`chore: doc-pull … <id>`, else the first `<id>: …` commit) and the `<id>: archive` commit (else now), in sessions that name the change-id inside that window, plus its reviewer (`review <id>`), which is a subagent and counted as above. Another session of the same project working on the same change in that window counts too. A change with neither is `mode: none`, at $0.
 - **Per day:** every session of the project, main sessions and all their subagents, including sessions started in its worktrees (transcript folders `<project>--…`). The folder is named after the project's path as given or as resolved through a symlink; both are read. Each day has its weight, its usd and the heaviest 5-hour window (weight) that ends on that day. Days are local time.
 - **`--window`:** every session of every project under the projects folder, because the usage limit is per account. Only sessions with a file written inside the window are read.
 
@@ -64,7 +73,7 @@ Exit 0: spawn. Exit 1: spawn nothing more. Running workers finish and are integr
 
 ## Output
 
-From the test fixture (one change with an Opus propose worker and a Sonnet apply worker):
+From the test fixture (one change with an Opus propose worker and a Sonnet apply worker, and a reviewer the table leaves out):
 
 ```
 since 2026-11-15; weight in millions, usd = API price by Claude Code (see --help)
@@ -73,6 +82,7 @@ add-x                                     2 opus×1 sonnet×1     3    100k     
 1 changes, average 4.1 weight, $41.0 per change
 day         weight  peak 5h     usd
 2026-11-20     4.1      4.1    41.0
+2026-11-21     0.0      0.0     0.0
 ```
 
 No workers in the period prints `no ship workers in this period`.
@@ -84,7 +94,18 @@ window 5 h: $4.0, weight 4.0M
 window 5 h: $4.0 of $10 budget (40 %) — ok
 ```
 
-With `--json`: `{"since": …, "changes": {"<id>": {"workers", "models", "calls", "endctx", "w", "usd"}}, "days": {"<date>": {"weight", "peak5h", "usd"}}}`.
+With `--json`: `{"since": …, "changes": {"<id>": {"workers", "models", "calls", "endctx", "w", "usd", "tok", "reviewers", "review": {"calls", "w", "usd", "tok"}, "est"}}, "days": {"<date>": {"weight", "peak5h", "usd"}}}`. `changes` holds only changes with at least one worker; `review` is what their reviewers cost; `est` is true when part of the price comes from the fallback rate.
+
+`--change`, from the test fixtures (the same change with its reviewer; a change built inline):
+
+```
+add-x: wave · $41.01 · 11.1M tok · weight 4.1M · workers 2 (opus×1 sonnet×1) · reviewers 1 · calls 4 · end ctx 100k
+add-y: inline · $1.00 · 0.0M tok · weight 0.0M · workers 0 (opus×1) · reviewers 0 · calls 2 · end ctx 0k
+```
+
+For an inline change the models in brackets are those of the main sessions, not workers.
+
+With `--json`: `{"change", "mode": "wave" | "inline" | "none", "workers", "models", "extraWorkers", "reviewers", "calls", "endctx", "w", "usd", "tok", "window", "usdEstimated"}`. `extraWorkers` counts workers beyond the two a change normally has (a restart, a gate answered by a fresh worker). `window` is `{"start", "end"}` of an inline change (UTC), else `null`. `usdEstimated` is true when a session in it had no `cost-state` line.
 
 ## Exit codes
 
@@ -95,3 +116,4 @@ With `--json`: `{"since": …, "changes": {"<id>": {"workers", "models", "calls"
 - [What it costs](../cost.md): how to read these numbers and set `ship.budget`.
 - [`retro.py`](retro.md): the rest of the retrospective metrics (it reads only the main sessions).
 - [`ship`](../skills/ship.md): the model rule for workers and the budget step.
+- [`forecast.py`](forecast.md): `actual` compares this measurement with the frozen forecast and writes `## Cost`.

@@ -52,7 +52,7 @@ A core tab a project does not need yet is created with its header and one line `
 
 The nine core tabs never change name or order. New material goes, in this order of preference:
 
-1. **A sub-tab** under the core tab of the same kind. The business analysis of [`business-analyst`](business-analyst.md) is Product › Business analysis.
+1. **A sub-tab** under the core tab of the same kind. The business analysis of [`business-analyst`](business-analyst.md) is Product › Business analysis. The discovery [`genesis`](genesis.md) ran for a new product (the demand map, the sources, the critic's objections not accepted) is Product › Discovery, always `working`.
 2. **A module** for a domain with its own life: Go-to-market, Monetization, Support, Privacy and legal, Analytics (orders `a6m1`…`a6m5`, files `06.91-`…`06.95-`). Created only when there is real content. Decisions made in a module are AD rows; anything it changes that ships with the app gets an Inbox row.
 3. **A separate doc** for another audience or for material shared by several products, linked from Map.
 
@@ -80,7 +80,12 @@ A decision lives only in Decisions; other tabs cite the AD. A changed decision i
 
 The skill fixes the columns of Map › Inbox, the archives, Map › Tabs, the ID glossary, Requirements › Overview, Decisions, the Tracker, Journal › Releases and Design › Screens, and the values of every Status column. A project may add columns after the fixed ones. In a Markdown doc every table is a pipe table, one row per line.
 
-Every change has one brief in Delivery › Briefs, under its change-id, with the same lines everywhere: **Scope**, **Out of scope**, **Done when**, **Verification** (V1 to V4, see [`doc-sync`](doc-sync.md)), **AD** and **Boards**. A change without a brief is never "Ready" in [`route`](route.md).
+Every change has one brief in Delivery › Briefs, under its change-id, with the same lines everywhere: **Scope**, **Out of scope**, **Done when**, **Verification** (V1 to V4, see [`doc-sync`](doc-sync.md)), **AD**, **Boards** and **Size**, plus an optional **Pre-answered** line. A change without a brief is never "Ready" in [`route`](route.md).
+
+- **Size:** `S | M | L`, and in brackets `spike`, `protocol`, `format`, `journal` or `performance` when it is one, then why in a few words. S is up to 2 days, M up to a week, L more, of AI-first work; an L is a candidate for splitting. It is the forecast's input ([`forecast.py`](../scripts/forecast.md)); a brief without it is forecast as M with a warning. The tag is what the model router reads: only those five kinds get the heavy model, never a change that is merely large.
+- **Pre-answered:** `G<n>: the answer; G<n>: …`, written by [`readiness`](readiness.md) with you. It settles those gates before the build, so a wave does not stop on them: the builder applies the answer when the situation is the one named and records it under Agent decisions. It never covers money, accounts, contracts, secrets, the data of real users or a security warning.
+
+The Tracker's fixed columns are usually followed by `Wave` and `Boards`, and then by the cost columns `Model | Forecast | Actual`. A doc from [`init`](init.md) or [`genesis`](genesis.md) has them; [`readiness`](readiness.md) adds them to an older doc with [`doc-ops.py`](../scripts/doc-ops.md) `column`. `Model` is yours: empty (`–`) lets the router choose, `sonnet` or `opus` overrides it for that change. `Forecast` is written when a change is planned (`<size> · <model> · $<usd>`), `Actual` by [`doc-push`](doc-push.md) from the archived change's `## Cost` (`$<usd> (<±n %>, <category>)`). The actual cost is measured against the forecast frozen at the claim, never a later edit of the cell. See [Cost](../cost.md).
 
 ### Delivery › Protocol
 
@@ -101,7 +106,7 @@ For a Claude Doc: read through the snapshot, never a whole tab; there is no move
 
 ## Creating or migrating a doc
 
-- **Creating:** [`init`](init.md) makes the skeleton (for a Markdown doc, [`init.py`](../scripts/init.md) writes the files and a `README.md` for people). Then Product and Requirements are filled from the conversation, Map › Tabs last. The canvas comes with the first designed screen; a module with its first real content. A doc made this way is on schema 2 from the start and never needs [`doc-migrate`](doc-migrate.md).
+- **Creating:** [`init`](init.md) makes the skeleton (for a Markdown doc, [`init.py`](../scripts/init.md) writes the files and a `README.md` for people). Then Product and Requirements are filled from the conversation, Map › Tabs last. For a new product from an idea, [`genesis`](genesis.md) runs that setup and fills it: Product, Requirements, Architecture and Decisions, Design › Principles and Screens, Roadmap, and a Tracker with a brief and a forecast for every change of the first phase. The canvas comes with the first designed screen; a module with its first real content. A doc made this way is on schema 2 from the start and never needs [`doc-migrate`](doc-migrate.md).
 - **Migrating an existing doc** into this structure: the skill first shows you a mapping of old sections to new tabs, before anything moves. Conflicting decisions are listed with a proposed winner, never picked silently. Old tabs left empty are deleted only after you confirm. It ends with a Journal entry listing ID changes, merged decisions and open Inbox items. In a Markdown doc each step is one commit.
 
 ## Related

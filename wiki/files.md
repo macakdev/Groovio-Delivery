@@ -27,6 +27,7 @@
 | `boards/` | The integrator or `ship-change` | The board files of the change (canvas files, or images without a canvas) |
 | `report.json` | [`ship-worker`](agents/ship-worker.md), the integrator | The worker's state (`proposed`, `ready`, `gate`, `failed`), tasks, evidence, notes. It outlives the session, which is how a wave resumes. |
 | `review.json` | [`ship-reviewer`](agents/ship-reviewer.md) | The review verdict and findings |
+| `forecast.json` | [`forecast.py`](scripts/forecast.md) `estimate --freeze`, at the claim | The change's forecast, written once and never revised; the `## Cost` section measures the actual cost against it |
 | `logs/` | [`ship-check.sh`](scripts/ship-check.md) | Check logs of the worker and of the integration |
 
 ## Inside the git directory
@@ -38,6 +39,9 @@
 | `groovio/tracker.json` | [`mirror.py`](scripts/mirror.md) | The router's mirror: every Tracker row as keys, priorities, drawn boards, open Inbox rows. A cache, rebuilt when stale. |
 | `groovio/doc/` | The [snapshot hook](hooks.md#the-snapshot-hook), `doc-snapshot.py mark` | Claude Doc: each exported tab as `<tab id>.md` with its `.meta.json`, and `tables.json` (table ids for writes). Both backends: `seen/`, the tabs as of the last pull. |
 | `groovio/ba/<date>/` | [`business-analyst`](skills/business-analyst.md) | One analysis run: `draft.md`, `evidence.md`, `critique.md`, data you supplied, pulled reviews |
+| `groovio/genesis/<date>/` | [`genesis`](skills/genesis.md) | One genesis run: `intake.md`, `state.json`, the researchers' `market.md`, `scope.md`, `architecture.md`, `design.md`, `draft.md`, `critique.md`, `plan.json`, `forecast.json`, your input files |
+| `groovio/readiness/<date>/` | [`readiness`](skills/readiness.md) | One readiness run: `packs/<id>/brief.md` for the auditors, their `audit-<n>.json` |
+| `groovio/readiness.json` | [`readiness.py`](scripts/readiness.md) `record` | The wave's answers (focus, the 5-hour cap) with a fingerprint of its briefs; read by `readiness.py check` before a wave |
 | `groovio-ship.lock`, `groovio-ship.slot*` | [`ship-lock.sh`](scripts/ship-lock.md) | The exclusive lock and the check slots |
 
 ## Outside the project

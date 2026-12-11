@@ -16,7 +16,7 @@
 - A repository that has never used the plugin: no `Product doc:` line, no `ship:` block.
 - Another lane stopped with "CLAUDE.md has no line Product doc".
 
-Not for a project that is already set up: `init` sees the `ship:` block or the `Product doc:` line, offers [`upgrade`](upgrade.md) and stops. It never overwrites either. Not for changing the plugin itself.
+Not for a project that is already set up: `init` sees the `ship:` block or the `Product doc:` line, offers [`upgrade`](upgrade.md) and stops. It never overwrites either. Not for defining a whole new product from an idea: that is [`genesis`](genesis.md), which runs this setup itself. Not for changing the plugin itself.
 
 ## What happens
 
@@ -31,7 +31,7 @@ Not for a project that is already set up: `init` sees the `ship:` block or the `
 5. **The heavy-command gate.** When `ship.heavy` was written, [`heavy-gate.py`](../scripts/heavy-gate.md) `--test` runs against the project's real commands. Full test runs and builds must be refused; lint, read-only and install commands must pass. The regex is adjusted until they do. See [Shared machine](../shared-machine.md).
 6. **What only you know.** One short paragraph for Product, the gates of Delivery › Protocol, and each tab's "For the agent" line. At most one question; a tab you have nothing for keeps its "Nothing yet." line.
 7. **Commit** on the current branch: `chore: groovio-delivery <version> (init)`. Then the sync state is stamped and committed alone as `chore: doc-push`. The checkout ends clean.
-8. **What is next**, in at most four lines: describe your first feature, then `route`, `ship-change` or `ship-wave`.
+8. **What is next**, in at most four lines: describe your first feature, or run `genesis` to define a whole new product at once, then `route`, `ship-change` or `ship-wave`.
 
 The script calls, with paths relative to the plugin root (useful to see what `init` would propose before running it):
 
@@ -59,7 +59,7 @@ python3 -I scripts/heavy-gate.py --test 'make ci' 'make lint'
 
 Start a new session: the hooks see the project only from SessionStart on. See [Hooks](../hooks.md).
 
-`init` writes only the skeleton and what you told it in step 6. Requirements and briefs come later from you, through [`doc-sync`](doc-sync.md) (capturing features).
+`init` writes only the skeleton and what you told it in step 6. The skeleton's Tracker already has the cost columns `Model`, `Forecast` and `Actual` ([Cost](../cost.md)). Requirements and briefs come later from you, through [`doc-sync`](doc-sync.md) (capturing features), or all at once for a new product through [`genesis`](genesis.md).
 
 ## Related
 

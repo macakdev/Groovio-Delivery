@@ -16,6 +16,18 @@ Gates `G1`…`Gn` are defined in your doc's Delivery › Protocol, under `## Gat
 
 A change stopped at a gate shows `waiting at gate G<n>` in the Tracker and "At a gate" in [`route`](skills/route.md). Decisions the agent took on its own, without a gate, are written into the change's `design.md` under `## Agent decisions` for you to review.
 
+## Pre-answered gates
+
+A wave that stops at night waits for you until morning. [`readiness`](skills/readiness.md) asks the likely gates before the wave instead: its [`readiness-auditor`](agents/readiness-auditor.md) agents read the briefs and the code as the builder will, and propose an answer for each gate a change would probably hit (a new dependency, a sandbox account, a board). What you accept is written into the brief:
+
+```
+**Pre-answered:** G2: may add the package X; G4: use the sandbox account
+```
+
+The builder, a [`ship-worker`](agents/ship-worker.md) or an inline [`ship-change`](skills/ship-change.md), applies the answer when the situation is the one the line names, records `pre-answered G<n>: <answer>` under `## Agent decisions` and goes on. The line covers only what it names: anything else is still a gate.
+
+**Never pre-answered**, whatever the line says: money, accounts, contracts, secrets, the data of real users, a security warning. A change that needs one of them stays a stop, and `readiness` leaves it out of the wave with a `decision` Inbox row.
+
 ## Checks
 
 Delivery › Protocol also lists **checks** (`## Checks`): what must hold before any change is archived, such as a green build, tests for new behaviour, screenshots compared with the boards. Checks are never questions. Written as gates they would get skipped with "not run"; as checks they are done, or the change is not archived.
@@ -66,8 +78,8 @@ The brief's `Verification:` line says what proves a change:
 | V3 a real device, a host machine, playing it | You | After archive when you agreed to that before the build; otherwise as the run's last step | Only without that agreement |
 | V4 time and real data (a week of use, production numbers) | You | After archive, with a date | Never |
 
-When a change needs V3 or V4, [`ship-change`](skills/ship-change.md) asks once, before any code: archive and verify later, verify before archive, or not needed. A brief that already says "V3 after archive" is the answer. The agreement is recorded in `design.md` under `## Verification`. After archive, [`doc-push`](skills/doc-push.md) writes one `verify` row to the Inbox, and [`verify`](skills/verify.md) asks you for the result. A failed verification becomes a fix or a new change.
+When a change needs V3 or V4, [`ship-change`](skills/ship-change.md) asks once, before any code: archive and verify later, verify before archive, or not needed. A brief that already says "V3 after archive" is the answer; [`readiness`](skills/readiness.md) writes that into the brief when you agree before a wave. The agreement is recorded in `design.md` under `## Verification`. After archive, [`doc-push`](skills/doc-push.md) writes one `verify` row to the Inbox, and [`verify`](skills/verify.md) asks you for the result. A failed verification becomes a fix or a new change.
 
 ## Business analysis has its own critic
 
-The same idea, fresh eyes before you see it, guards the [`business-analyst`](skills/business-analyst.md) lane: [`ba-critic`](agents/ba-critic.md) attacks the draft, checks its sources and grades findings by what you would do on the draft as written.
+The same idea, fresh eyes before you see it, guards the [`business-analyst`](skills/business-analyst.md) lane: [`ba-critic`](agents/ba-critic.md) attacks the draft, checks its sources and grades findings by what you would do on the draft as written. For a new product, [`genesis-critic`](agents/genesis-critic.md) attacks the [`genesis`](skills/genesis.md) draft the same way before its checkpoint with you.

@@ -7,6 +7,7 @@
     "inbox_archive": "Inbox archív",
     "product": "Produkt",
     "business_analysis": "Biznis analýza",
+    "discovery": "Prieskum",
     "requirements": "Požiadavky",
     "architecture": "Architektúra",
     "decisions": "Rozhodnutia",
@@ -69,6 +70,9 @@
     ],
     "boards": "Boardy",
     "originally": "Pôvodne",
+    "model": "Model",
+    "forecast": "Odhad",
+    "actual": "Skutočnosť",
     "build": "Build",
     "changes": "Zmeny",
     "fixes": "Opravy",
@@ -130,7 +134,9 @@
     ],
     "verification": "Overenie",
     "decisions": "AD",
-    "boards": "Boardy"
+    "boards": "Boardy",
+    "size": "Veľkosť",
+    "pre_answered": "Vopred zodpovedané"
   },
   "header": {
     "authority": "Autorita",
@@ -169,6 +175,7 @@
     "route.ready": "Pripravené ({n}): {items}",
     "route.nothing": "nič",
     "route.parallel": "Paralelne:    {items} — capability, R a boardy sa neprekrývajú; súbory overí propose",
+    "route.forecast": "Odhad:        pripravené ≈ {usd} ({n} z {total} s odhadom) — pred vlnou /readiness",
     "route.no_brief": "Chýba zadanie: {id} — v {where} nemá zadanie; napíš ho alebo povedz „napíš zadanie pre {id}“",
     "route.decision": "Čaká na teba: {id} → {rows}{extra} (/decide)",
     "route.decision_board": "; chýba board {boards}",

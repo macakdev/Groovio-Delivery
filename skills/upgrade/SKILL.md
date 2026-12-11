@@ -31,8 +31,9 @@ The user asking for it, or answering "Update now" to a lane's question, authoriz
 6. **Show the diff, then commit** on the base: `chore: groovio-delivery <version>`. Do not push.
 7. **Waves:** `"<plugin root>/scripts/wave-preflight.sh" <ship.base>`. Missing allow rules → show them and ask once (`AskUserQuestion`) whether to write them to `.claude/settings.local.json`; that file must be git-ignored (the preflight says when it is not).
 8. **Competing skills** (a `competes with the plugin skill` line): show what the file says and ask whether to delete it; a project-specific variant the user wants to keep is renamed instead, so it no longer shares the plugin skill's name.
-9. **Doc:** a `blocking: the product doc is on schema …` line is never fixed here. Tell the user to run `/groovio-delivery:doc-migrate --dry-run` in a fresh session, check the classification, then run it for real while nobody else edits the doc. Until then every lane that writes the doc stops at its preflight, except `/route`, `/doc-pull` and the quiet `/doc-push` (`preflight.py --allow-old-schema`): they work without the `Kind` column and remind the user in one line, so the state stays visible and no archived change is lost.
-10. **Check again** (`project-check.py`), then report.
+9. **Cost columns** (1.1): when the Tracker has no `Model`, `Forecast` and `Actual` columns, say once that `/groovio-delivery:readiness` adds them (with `doc-ops.py column tracker change_id model forecast actual`) and fills the Size lines and forecasts of the planned changes; this lane writes nothing to the doc. Without them everything works; the forecast and the actual cost are then only in the reports and in each archived change's `## Cost`.
+10. **Doc:** a `blocking: the product doc is on schema …` line is never fixed here. Tell the user to run `/groovio-delivery:doc-migrate --dry-run` in a fresh session, check the classification, then run it for real while nobody else edits the doc. Until then every lane that writes the doc stops at its preflight, except `/route`, `/doc-pull` and the quiet `/doc-push` (`preflight.py --allow-old-schema`): they work without the `Kind` column and remind the user in one line, so the state stays visible and no archived change is lost.
+11. **Check again** (`project-check.py`), then report.
 
 ## Report
 
@@ -49,7 +50,7 @@ In the project's language:
 
 ## When a lane finds the project outdated
 
-Every lane that writes (ship-change, ship-wave and ship-change all, fix, design, decide, verify, release, business-analyst, doc-push) runs `preflight.py` first, whose `outdated` lines are the project check's output. When there are any it stops before anything else and shows the lines, then asks once (`AskUserQuestion`, the options in the project's language):
+Every lane that writes (ship-change, ship-wave and ship-change all, fix, design, decide, verify, release, business-analyst, readiness, doc-push) runs `preflight.py` first, whose `outdated` lines are the project check's output. When there are any it stops before anything else and shows the lines, then asks once (`AskUserQuestion`, the options in the project's language):
 
 - **Update now** (when a line is `outdated:`) → this skill, then the user starts the lane again (after a plugin update in a new session);
 - **Migrate the doc** (when a line is `blocking:`) → tell the user to type `/groovio-delivery:doc-migrate --dry-run` (only they can start it) and stop;

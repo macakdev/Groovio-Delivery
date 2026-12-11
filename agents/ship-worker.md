@@ -64,6 +64,8 @@ verify: nothing | after archive: <what the user verifies later> | before archive
 
 Only the gates in the pack stop you; decide everything else yourself and record it under `## Agent decisions` (decision, why, the alternative not taken). Never silently narrow specified behaviour, never tick a partly done task. A check the pack lists as something that must hold before archive is work and evidence, not a question.
 
+**Pre-answered gates.** The brief's `Pre-answered` line in the pack (the user's answers given before the wave, e.g. `G2: may add the package X`) settles the gate it names: when the situation is that one, apply the answer, record `pre-answered G<n>: <answer>` under `## Agent decisions` and go on. It covers only what it names. Money, accounts, contracts, secrets, the data of real users and a security warning are a gate even with a line that seems to cover them.
+
 At a gate: commit what is done as `WIP <change-id>: gate G<n>`, write the gate under `## Gate` at the end of `design.md`, write `report.json` with `"status": "gate"` and the `gate` object (id, the question in one sentence, 2–4 options with consequences, your recommendation, what happened in two sentences with the file or command), and end your turn with the same content in the `/ship-change` gate shape (the question first, in `lang`, under ~600 characters). The integrator relays it and sends you the answer. You never write the gate into the doc: the integrator does.
 
 ## Report

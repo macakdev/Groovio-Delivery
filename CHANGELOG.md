@@ -2,6 +2,54 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.1.0 — 2026-12-11
+
+**Know the cost before, see it after, and settle a wave's questions before it runs.** So far a change's cost appeared only in `usage.py` after the fact, and only for the workers of a wave. An inline `/ship-change` and the reviewer were never counted. Nothing forecast what a wave would cost, and the questions a wave would stop on came one at a time, often hours into the run. A new product also had no path from an idea to a planned Tracker: `business-analyst` works only on a product that exists.
+
+**Cost: forecast, router, actual**
+
+- **`scripts/forecast.py`** (new).
+  - `estimate` prices a change from its brief's new `**Size:** S|M|L (tag)` line, the router's model and whether it is visible.
+  - The priors come from 99 changes measured in transcripts; the Sonnet prices from the 24 built by two Sonnet workers after 2026-11-24 (p25 $1.58, median $2.51, p75 $3.79). Once a bucket (size, model, visible) has 5 archived changes, the project's own `## Cost` sections replace them, or failing that, those pooled from every installed project.
+  - `--all` and `--plan` add totals, the critical path, the rounds at `--parallel` and the 5-hour windows at `ship.budget`.
+  - `--freeze` writes the forecast once at the claim, so the variance measures the forecast and not a revision of it.
+  - `--inline <model>`: `/ship-change` builds in one main context in the session's model, not in two fresh workers. Its forecast takes that model and the `inline` mode, and inline and wave changes are calibrated in separate buckets. Otherwise every inline run in an Opus session would land hundreds of percent over a Sonnet forecast and then distort the wave buckets.
+- **The model router** (`forecast.py model`) puts the narrow rule of 0.9.0 into code.
+  - The Tracker's new `Model` cell is your override.
+  - Otherwise only a `spike-*` change or a Size tag `spike`, `protocol`, `format`, `journal` or `performance` gets `ship.models.heavy`.
+  - There is no "big → opus" rule. Measured in 2026-11: about 6.3M weight for an Opus worker against 1.8M for Sonnet, and 23 of 23 workers on Opus in one project before the rule was narrowed.
+- **Actual cost per change.**
+  - `usage.py --change <id>` counts a change's workers and its reviewer, now spawned with the description `review <id>`.
+  - For an inline `/ship-change` it counts the main session between the claim commit and the archive commit. It also reports raw tokens.
+  - `forecast.py actual` writes a `## Cost` section into `design.md` before archive: the frozen forecast, the actual cost, the variance, and the facts behind a difference.
+  - Beyond `ship.forecast.variance` (new key, default 30 %, both ways) the lane names a category (`scope`, `rework`, `gate`, `restart`, `context`, `model`, `estimate`, `env`, `other`) and one sentence.
+  - The Shipped block shows it, and `/doc-push` writes the Tracker's new `Actual` cell.
+  - `forecast.py calibrate` and `/delivery-retro` report the bias, the error and the recurring reasons.
+- **Fix: sessions without a `cost-state` line counted as $0.** On 2026-12-11, 13 of 23 sessions of the day had none, on the same Claude Code versions as those that did, and a session still running after hours had none either. So `usage.py` and the `ship.budget` check before a spawn under-counted. Such a session is now priced at the median rate of the project's other sessions. Across 252 sessions that rate was $3.18 per 1M weight (p10 2.46, p90 4.00); `FALLBACK_RATE` is used when there is no other session.
+
+**`/readiness`** (new lane, `scripts/readiness.py`, agent `readiness-auditor`)
+
+- Audits the startable changes for what would stop a wave: blocked (an unknown dependency, a board not drawn), questions (open decisions, a proposed AD, V3/V4 without "after archive"), fixes (a missing brief line, Size included, criteria outside 2–5), risks.
+- Auditor agents read the packs and the code for likely gates.
+- Everything is settled with you in one sitting and written into the briefs, including a new `**Pre-answered:** G<n>: …` line. `ship-worker`, `ship-change` and `ship` apply a pre-answer instead of stopping. Money, accounts, contracts, secrets, real users' data and security warnings are never pre-answered.
+- `readiness.py record` keeps the wave's focus answer and its 5-hour cap (the same rolling amount as `ship.budget`, which it replaces for that wave) with a fingerprint of the briefs. `/ship-wave` reuses them through `readiness.py check` and asks again only when those briefs changed.
+
+**`/genesis`** (new lane, `scripts/genesis.py`, agents `genesis-market`, `genesis-scope`, `genesis-architect`, `genesis-design`, `genesis-critic`, `genesis-planner`)
+
+- An idea goes through intake, four researchers in parallel, a synthesis and a fresh critic to one checkpoint with you.
+- Then the skeleton and a green `ship.ci`, and a planner that cuts the smallest first phase into changes with complete briefs and sizes. `genesis.py check-plan` validates the plan; `render` writes Requirements, Decisions, Screens, Tracker and Briefs in the project's language.
+- A forecast of the phase, the doc, and `/readiness` follow.
+- The research goes into the new Product › `Discovery` sub-tab.
+
+**The doc**
+
+- The brief gets a `Size` line and an optional `Pre-answered` line.
+- The Tracker gets the optional columns `Model | Forecast | Actual`. `init` writes them, and `doc-ops.py column` adds them to an existing Tracker (`/readiness` does it).
+- `mirror.py` carries `size`, `tag`, `model`, `forecast` and `actual`. `route.py` prints a Forecast line for the ready changes.
+- New locale keys in `en` and `sk`.
+
+**Upgrade:** nothing is required. `/upgrade` sets `ship.plugin: 1.1.0` and names the cost columns. `/readiness` adds them and fills the Size lines. Without them everything works, and the forecast and the actual cost show only in reports and in `## Cost`. Restart running sessions: skills and agents load at session start.
+
 ## 1.0.2 — 2026-12-09
 
 A user wiki, and the bugs found while writing it. Five writers built the wiki straight from the sources, and a fact-check reviewed 11 of its pages. Along the way they found about 40 places where the code, the skills and the README disagreed. The code bugs among them are fixed here, each with a test that fails on 1.0.1.

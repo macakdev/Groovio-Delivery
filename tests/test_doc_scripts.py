@@ -691,6 +691,19 @@ class MarkdownEnglish(unittest.TestCase):
         self.assertIn('| IN-004 | – | change | Dark icons | – | new | – |\n', slurp(self.repo, 'product', '00-Map.md'))
         self.assertEqual(run('doc-ops.py', 'cell', 'tracker', 'add-export', 'state=in progress', '--repo', self.repo)[0], 3)
 
+    def test_doc_ops_column(self):
+        rc, out, err = run('doc-ops.py', 'column', 'tracker', 'change_id', 'model', 'forecast', 'actual', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(json.loads(out)['added'], ['Model', 'Forecast', 'Actual'])
+        t = slurp(self.repo, 'product', '05.2-Tracker.md')
+        self.assertIn('| Wave | Boards | Model | Forecast | Actual |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- '
+                      '| --- | --- | --- |\n| `add-base` | base | R-001 | – | archived | abc1234 | 2026-11-01 | 1 | – | – | – | – |', t)
+        self.assertEqual(run('doc-ops.py', 'column', 'tracker', 'change_id', 'forecast', '--repo', self.repo)[0], 3)
+        rc, out, err = run('doc-ops.py', 'cell', 'tracker', 'add-export', 'forecast=$3.00', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        m = json.loads(run('mirror.py', '--repo', self.repo, '--print')[1])
+        self.assertEqual(next(c for c in m['changes'] if c['id'] == 'add-export')['forecast'], '$3.00')
+
     def test_doc_ops_top_row(self):
         self.write('product/08-Journal.md', '# Journal\n\n## Releases\n\n| Build | Date | Changes | Fixes | Note |\n'
                                             '| --- | --- | --- | --- | --- |\n| 1 | 2026-11-01 | add-base | – | – |\n')
@@ -710,6 +723,301 @@ class MarkdownEnglish(unittest.TestCase):
     def test_want_needs_no_export(self):
         out = run('doc-snapshot.py', 'want', '--repo', self.repo)[1]
         self.assertIn('nothing to export (Markdown doc)', out)
+
+
+def cost_md(size, model, usd, tok_m, visible=False, forecast=2.5, category='–', reason='–'):
+    vis = ' · visible' if visible else ''
+    return (f'# Design\n\n## Agent decisions\n\nnone\n\n## Cost\n\n- forecast: {size} · {model}{vis} · ${forecast:.2f} · '
+            f'9.8M tok (priors)\n- actual: ${usd:.2f} · {tok_m:.1f}M tok · wave · {model}×2 · workers 2 · reviewers 0 · '
+            f'calls 99 · end ctx 120k\n- variance: +0 % (ok)\n- category: {category}\n- reason: {reason}\n')
+
+
+class Forecast(unittest.TestCase):
+    """forecast.py on the English Markdown project: estimate, the model router, freeze, actual, calibrate."""
+
+    setUp = MarkdownEnglish.setUp
+    tearDown = MarkdownEnglish.tearDown
+    write = MarkdownEnglish.write
+
+    def env(self):
+        # HOME without installed_plugins.json: nothing is pooled from the machine's real projects
+        return dict(os.environ, HOME=self.tmp.name, CLAUDE_PROJECT_DIR=self.repo)
+
+    def fc(self, *args, cwd=None):
+        return run('forecast.py', *args, cwd=cwd, env=self.env())
+
+    def test_priors_size_and_router(self):
+        rc, out, err = self.fc('estimate', 'add-export', '--json', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        o = json.loads(out)
+        e = o['changes'][0]
+        self.assertEqual((e['size'], e['model'], e['modelReason'], e['visible'], e['source']),
+                         ('M', 'sonnet', 'default', True, 'priors'))
+        self.assertAlmostEqual(e['usd'], 3.0)                       # 2.5 × 1.2 (visible)
+        self.assertIn('no size line', o['warnings'][0])
+        self.write('product/05.3-Briefs.md', EN_TABS['05.3-Briefs.md'].replace(
+            '**Verification:** V2.', '**Verification:** V2. **Size:** S (protocol) — a new file header.'))
+        e = json.loads(self.fc('estimate', 'add-export', '--json', '--repo', self.repo)[1])['changes'][0]
+        self.assertEqual((e['size'], e['tag'], e['model'], e['modelReason']), ('S', 'protocol', 'opus', 'protocol'))
+        self.assertAlmostEqual(e['usd'], 5.76)                      # 1.6 × 3 × 1.2
+        self.assertEqual(self.fc('model', 'add-export', '--repo', self.repo)[1].strip(), 'opus (protocol)')
+
+    def test_user_model_column_and_mirror(self):
+        self.write('product/05.2-Tracker.md', '''# Tracker
+
+| Change-id | Capability | R | Depends on | Status | Commit | Date | Wave | Boards | Model | Forecast | Actual |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `add-export` | export | R-002 | – | proposed | – | – | 2 | Export.Dialog | – | $3.00 | – |
+| `add-sync` | sync | R-004 | – | proposed | – | – | 2 | no board | opus | – | – |
+| `spike-cache` | cache | R-009 | `add-sync` | proposed | – | – | 3 | – | – | – | – |
+''')
+        m = json.loads(run('mirror.py', '--repo', self.repo, '--print')[1])
+        by = {c['id']: c for c in m['changes']}
+        self.assertEqual((by['add-sync'].get('model'), by['add-export'].get('forecast')), ('opus', '$3.00'))
+        self.assertNotIn('actual', by['add-export'])
+        self.assertEqual(self.fc('model', 'add-sync', '--repo', self.repo)[1].strip(), 'opus (user)')
+        self.assertEqual(self.fc('model', 'spike-cache', '--repo', self.repo)[1].strip(), 'opus (spike)')
+        rc, out, err = self.fc('estimate', '--all', '--parallel', '2', '--json', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        t = json.loads(out)['totals']
+        self.assertEqual((t['changes'], t['rounds'], t['criticalPath']), (3, 2, ['add-sync', 'spike-cache']))
+        self.assertAlmostEqual(t['usd'], 3.0 + 7.5 + 7.5)          # export visible; sync and spike on opus
+
+    def test_freeze_is_never_rewritten(self):
+        rc, out, err = self.fc('estimate', 'add-export', '--freeze', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        path = os.path.join(self.repo, '.claude', 'ship', 'add-export', 'forecast.json')
+        first = json.loads(slurp(path))
+        self.assertEqual(first['size'], 'M')
+        self.write('product/05.3-Briefs.md', EN_TABS['05.3-Briefs.md'].replace('**Verification:** V2.',
+                                                                               '**Verification:** V2. **Size:** L'))
+        out = self.fc('estimate', 'add-export', '--freeze', '--repo', self.repo)[1]
+        self.assertIn('already frozen', out)
+        self.assertEqual(json.loads(slurp(path)), first)
+
+    def test_actual_writes_cost_and_calibrate_reads_it(self):
+        git = ['git', '-C', self.repo]
+        subprocess.run(git + ['commit', '-q', '--allow-empty', '-m', 'chore: doc-pull add-export'], check=True)
+        subprocess.run(git + ['switch', '-qc', 'change/add-export'], check=True)
+        self.write('openspec/changes/add-export/design.md', '# Design\n\n## Agent decisions\n\nnone\n')
+        self.write('openspec/changes/add-export/tasks.md', '- [x] 1.1 export\n- [x] 1.2 name\n')
+        subprocess.run(git + ['add', '-A'], check=True)
+        subprocess.run(git + ['commit', '-qm', 'add-export: propose'], check=True)
+        # built inline in an opus session: the session's model, the inline mode
+        self.assertEqual(self.fc('estimate', 'add-export', '--freeze', '--inline', 'claude-opus-5-5', '--repo', self.repo)[0], 0)
+        # one inline opus session that names the change, after the claim; Claude Code's price $27
+        enc = ''.join(c if c.isalnum() else '-' for c in self.repo)
+        pdir = os.path.join(self.tmp.name, 'projects')
+        os.makedirs(os.path.join(pdir, enc))
+        now = __import__('datetime').datetime.now(__import__('datetime').timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        with open(os.path.join(pdir, enc, 's.jsonl'), 'w', encoding='utf-8') as f:
+            f.write(json.dumps({'type': 'user', 'timestamp': now, 'message': {'content': '/ship-change add-export'}}) + '\n')
+            f.write(json.dumps({'type': 'assistant', 'timestamp': now, 'requestId': 'r1', 'message': {
+                'id': 'm1', 'model': 'claude-opus-5-5', 'usage': {'input_tokens': 1000, 'output_tokens': 10}}}) + '\n')
+            f.write(json.dumps({'type': 'cost-state', 'totalCostUSD': 27.0}) + '\n')
+        args = ('actual', 'add-export', '--projects-dir', pdir)
+        rc, out, err = self.fc(*args, '--write', cwd=self.repo)
+        self.assertEqual(rc, 1, out + err)                          # +200 %: needs a category and a reason
+        self.assertIn('beyond ±30 %', err)
+        self.assertIn('- forecast: M · opus · inline · visible · $9.00', out)
+        self.assertIn('- variance: +200 % (over)', out)
+        self.assertIn('tasks: 2/2 (planned 2 at propose)', out)
+        self.assertEqual(self.fc(*args, '--category', 'luck', '--reason', 'x', '--write', cwd=self.repo)[0], 1)
+        rc, out, err = self.fc(*args, '--category', 'rework', '--reason', 'Two review rounds.', '--write', cwd=self.repo)
+        self.assertEqual(rc, 0, err)
+        design = slurp(self.repo, 'openspec', 'changes', 'add-export', 'design.md')
+        self.assertIn('## Cost\n\n- forecast: M · opus · inline · visible · $9.00 · 21.6M tok (priors)\n- actual: $27.00 · '
+                      '0.0M tok · inline · opus×1', design)
+        self.assertIn('- category: rework\n- reason: Two review rounds.', design)
+        # archived, plus five more: the (M, sonnet, not visible) bucket replaces the priors
+        os.rename(os.path.join(self.repo, 'openspec', 'changes', 'add-export'),
+                  os.path.join(self.repo, 'openspec', 'changes', 'archive', '2026-12-01-add-export'))
+        for i, usd in enumerate((3.0, 4.0, 5.0, 6.0, 7.0)):
+            self.write(f'openspec/changes/archive/2026-12-0{i + 2}-add-x{i}/design.md', cost_md('M', 'sonnet', usd, 20.0))
+        rc, out, err = self.fc('calibrate', '--json', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        c = json.loads(out)
+        self.assertEqual((c['changes'], c['categories']['rework']['n']), (6, 1))
+        b = next(b for b in c['buckets'] if not b['visible'])
+        self.assertEqual((b['n'], b['median'], b['used']), (5, 5.0, True))
+        e = json.loads(self.fc('estimate', 'add-sync', '--json', '--repo', self.repo)[1])['changes'][0]
+        self.assertEqual((e['usd'], e['source']), (5.0, 'project n=5'))
+        self.assertEqual(e['tok'], 20_000_000)                       # 4M tok per $ in those changes
+        # an inline build never takes the wave's buckets, and the inline run did not touch them
+        e = json.loads(self.fc('estimate', 'add-sync', '--inline', 'sonnet', '--json', '--repo', self.repo)[1])['changes'][0]
+        self.assertEqual((e['mode'], e['source'], e['usd']), ('inline', 'priors', 2.5))
+        self.assertTrue(any({'size': 'M', 'model': 'opus', 'mode': 'inline', 'visible': True, 'n': 1}.items() <= b.items()
+                            for b in c['buckets']))
+
+    def test_plan(self):
+        self.write('plan.json', json.dumps({'changes': [
+            {'id': 'add-skeleton', 'size': 'S', 'depends_on': []},
+            {'id': 'add-list', 'size': 'M', 'boards': ['List.Main'], 'depends_on': ['add-skeleton']},
+            {'id': 'add-sync', 'size': 'L', 'tag': 'protocol', 'depends_on': ['add-skeleton']}]}))
+        rc, out, err = self.fc('estimate', '--plan', os.path.join(self.repo, 'plan.json'), '--json', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        o = json.loads(out)
+        self.assertEqual([c['model'] for c in o['changes']], ['sonnet', 'sonnet', 'opus'])
+        self.assertEqual(o['totals']['rounds'], 2)                   # level 0: 1, level 1: 2 at --parallel 2
+        self.assertEqual(o['totals']['criticalPath'][0], 'add-skeleton')
+
+
+class Readiness(unittest.TestCase):
+    """readiness.py on the English Markdown project: what a wave would stop on, and the wave's answers."""
+
+    setUp = MarkdownEnglish.setUp
+    tearDown = MarkdownEnglish.tearDown
+    write = MarkdownEnglish.write
+
+    def rd(self, *args):
+        return run('readiness.py', *args, '--repo', self.repo, env=dict(os.environ, HOME=self.tmp.name))
+
+    def test_audit(self):
+        rc, out, err = self.rd('--json')
+        self.assertEqual(rc, 0, err)
+        o = json.loads(out)
+        by = {c['id']: c for c in o['changes']}
+        self.assertEqual(sorted(by), ['add-export', 'add-sync', 'add-themes'])     # add-later is paused
+        self.assertEqual({k: c['status'] for k, c in by.items()},
+                         {'add-export': 'question', 'add-sync': 'question', 'add-themes': 'blocked'})
+        what = lambda cid, level: [x['what'] for x in by[cid]['findings'] if x['level'] == level]
+        self.assertIn('the brief has no "Size" line', what('add-export', 'fix'))
+        self.assertIn('1 acceptance criteria (2–5 map one-to-one to scenarios)', what('add-export', 'fix'))
+        self.assertTrue(any('AD-02 is only proposed' in w for w in what('add-export', 'question')))
+        self.assertTrue(any('ship.ui.run is not set' in w for w in what('add-export', 'risk')))
+        self.assertEqual(what('add-sync', 'question'), ['open decision IN-001 blocks it'])
+        self.assertIn('no brief', what('add-sync', 'fix'))
+        self.assertTrue(what('add-themes', 'blocked')[0].startswith('board Settings.Themes is not drawn'))
+        w = o['wave']
+        self.assertEqual((w['openReviewRows'], w['reviewLimit']), (1, 8))
+        self.assertEqual(w['forecast']['changes'], 3)
+        text = self.rd()[1]
+        self.assertIn('add-themes: blocked', text)
+        self.assertIn('forecast: 3 changes ≈ $', text)
+
+    def test_verification_needs_an_agreement(self):
+        self.write('product/05.3-Briefs.md', EN_TABS['05.3-Briefs.md'].replace(
+            '**Verification:** V2.', '**Verification:** V3 on a phone. **Size:** S'))
+        by = {c['id']: c for c in json.loads(self.rd('add-export', '--json')[1])['changes']}
+        self.assertEqual(list(by), ['add-export'])
+        self.assertTrue(any('agree now whether after archive' in x['what'] for x in by['add-export']['findings']))
+        self.write('product/05.3-Briefs.md', EN_TABS['05.3-Briefs.md'].replace(
+            '**Verification:** V2.', '**Verification:** V3 on a phone, after archive. **Size:** S'))
+        f = json.loads(self.rd('add-export', '--json')[1])['changes'][0]['findings']
+        self.assertFalse(any('after archive' in x['what'] for x in f))
+
+    def test_record_and_check(self):
+        self.assertEqual(self.rd('check')[0], 3)
+        rc, out, err = self.rd('record', '--wave', 'add-export,add-sync', '--focus', 'later', '--budget', '40')
+        self.assertEqual(rc, 0, err)
+        rc, out, _ = self.rd('check')
+        self.assertEqual(rc, 0, out)
+        self.assertEqual((json.loads(out)['focus'], json.loads(out)['budget']), ('later', 40.0))
+        # the claim changes the state cells only: the record still holds
+        self.assertEqual(run('doc-ops.py', 'cell', 'tracker', 'add-export', 'state=in progress', '--repo', self.repo)[0], 0)
+        self.assertEqual(self.rd('check', 'add-export')[0], 0)
+        self.assertIn('not in the record: add-themes', self.rd('check', 'add-themes')[1])
+        self.write('product/05.3-Briefs.md', EN_TABS['05.3-Briefs.md'].replace('printing', 'printing and mail'))
+        rc, out, _ = self.rd('check')
+        self.assertEqual((rc, out.strip()), (3, 'stale: the briefs or Tracker rows changed since'))
+
+
+PLAN = {
+    'requirements': [
+        {'id': 'R-001', 'title': 'Notes list', 'priority': 'P0', 'sentence': 'The user sees their notes.',
+         'board': 'List.Main', 'criteria': ['The list shows every note', 'The newest note is first']},
+        {'id': 'R-002', 'title': 'Sync', 'priority': 'P1', 'sentence': 'Notes sync between devices.',
+         'criteria': [{'text': 'A note made on one device appears on the other', 'changes': ['add-sync']},
+                      {'text': 'A conflict keeps both versions', 'changes': ['add-sync']}]}],
+    'decisions': [{'id': 'AD-01', 'title': 'Local store', 'decision': 'SQLite on the device', 'state': 'accepted',
+                   'why': 'Offline first.', 'against_spec': '–'}],
+    'screens': [{'board': 'List.Main', 'r': ['R-001'], 'route': '/'}],
+    'changes': [
+        {'id': 'add-list', 'capability': 'list', 'r': ['R-001'], 'depends_on': [], 'size': 'M', 'boards': ['List.Main'],
+         'size_why': 'one screen and a store',
+         'brief': {'scope': 'the notes list', 'out_of_scope': 'search', 'done_when': 'the list shows every note',
+                   'verification': 'V2', 'ad': ['AD-01']}},
+        {'id': 'add-sync', 'capability': 'sync', 'r': ['R-002'], 'depends_on': ['add-list'], 'size': 'L',
+         'tag': 'protocol', 'boards': [],
+         'brief': {'scope': 'sync', 'out_of_scope': 'sharing', 'done_when': 'a note appears on the other device',
+                   'verification': 'V3 on two phones, after archive', 'ad': ['AD-01']}}],
+}
+
+
+class Genesis(unittest.TestCase):
+    """genesis.py: the planner's plan checked, then rendered into a fresh English Markdown doc."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = os.path.realpath(os.path.join(self.tmp.name, 'app'))
+        subprocess.run(['git', 'init', '-q', '-b', 'main', self.repo], check=True)
+        with open(os.path.join(self.repo, 'Makefile'), 'w', encoding='utf-8') as f:
+            f.write('ci:\n\ttrue\n')
+        rc, _, err = run('init.py', 'apply', '--repo', self.repo, '--lang', 'en', '--doc', 'product/')
+        self.assertEqual(rc, 0, err)
+        self.plan = os.path.join(self.tmp.name, 'plan.json')
+        self.save(PLAN)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def save(self, plan):
+        with open(self.plan, 'w', encoding='utf-8') as f:
+            json.dump(plan, f)
+
+    def g(self, *args):
+        return run('genesis.py', *args, '--repo', self.repo, env=dict(os.environ, HOME=self.tmp.name))
+
+    def test_check_plan(self):
+        rc, out, err = self.g('check-plan', self.plan)
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn('warning: add-sync is L', out)
+        self.assertIn('verdict: pass (2 changes, 2 requirements, 1 decisions)', out)
+        bad = json.loads(json.dumps(PLAN))
+        bad['changes'][0]['depends_on'] = ['add-sync']                       # a cycle
+        bad['changes'][1]['brief'].pop('out_of_scope')
+        bad['changes'][1]['size'] = 'XL'
+        bad['changes'][1]['boards'] = ['Sync.Status']
+        bad['requirements'].append({'id': 'R-003', 'title': 'Share', 'priority': 'P0', 'criteria': ['a', 'b']})
+        self.save(bad)
+        rc, out, _ = self.g('check-plan', self.plan, '--json')
+        self.assertEqual(rc, 1)
+        errors = json.loads(out)['errors']
+        for e in ('dependency cycle: add-list → add-sync → add-list', 'add-sync: the brief has no out_of_scope',
+                  'add-sync: size "XL" is not S, M or L', 'add-sync names board Sync.Status, which is not in screens',
+                  'R-003 is P0 and no change delivers it', 'R-003: the criterion "a" has no change'):
+            self.assertIn(e, errors)
+
+    def test_render_and_write_then_the_scripts_read_it(self):
+        out = self.g('render', self.plan, '--tab', 'requirements')[1]
+        self.assertIn('| R-001 | Notes list | P0 | List.Main | approved | `add-list` |', out)
+        self.assertIn('### R-002 Sync\n\nNotes sync between devices.\n\n- [ ] A note made on one device appears on the '
+                      'other — `add-sync`', out)
+        est = os.path.join(self.tmp.name, 'est.json')
+        rc, fout, err = run('forecast.py', 'estimate', '--plan', self.plan, '--json', '--repo', self.repo,
+                            env=dict(os.environ, HOME=self.tmp.name))
+        self.assertEqual(rc, 0, err)
+        with open(est, 'w', encoding='utf-8') as f:
+            f.write(fout)
+        for tab in ('requirements', 'decisions', 'screens', 'briefs'):
+            self.assertEqual(self.g('render', self.plan, '--tab', tab, '--write')[0], 0)
+        rc, out, err = self.g('render', self.plan, '--tab', 'tracker', '--forecast', est, '--write')
+        self.assertEqual(rc, 0, err)
+        tracker = slurp(self.repo, 'product', '05.2-Tracker.md')
+        self.assertIn('**For the agent:** –\n\n| Change-id |', tracker)
+        self.assertIn('| `add-sync` | sync | R-002 | `add-list` | proposed | – | – | 2 | no board | – | L · opus · $16.50 | – |',
+                      tracker)
+        self.assertIn('**Size:** L (protocol)', slurp(self.repo, 'product', '05.3-Briefs.md'))
+        self.assertIn('| List.Main | – | R-001 | / | not drawn |', slurp(self.repo, 'product', '04-Design.md'))
+        m = json.loads(run('mirror.py', '--repo', self.repo, '--print')[1])
+        by = {c['id']: c for c in m['changes']}
+        self.assertEqual((by['add-sync']['size'], by['add-sync']['tag'], by['add-list']['brief']), ('L', 'protocol', True))
+        self.assertEqual(m['priorities'], {'R-001': 'P0', 'R-002': 'P1'})
+        r = json.loads(run('readiness.py', '--json', '--repo', self.repo, env=dict(os.environ, HOME=self.tmp.name))[1])
+        by = {c['id']: c for c in r['changes']}
+        self.assertEqual({k: c['status'] for k, c in by.items()}, {'add-list': 'blocked', 'add-sync': 'risk'})
+        self.assertIn({'level': 'waits', 'what': 'waits on add-list'}, by['add-sync']['findings'])
+        self.assertIn({'level': 'risk', 'what': 'size L: consider splitting it'}, by['add-sync']['findings'])
 
 
 class Init(unittest.TestCase):
@@ -751,7 +1059,8 @@ class Init(unittest.TestCase):
         self.assertIn('Product doc: product/', slurp(self.repo, 'CLAUDE.md'))
         self.assertIn('.claude/worktrees/', slurp(self.repo, '.gitignore'))
         self.assertEqual(sorted(lib.snapshot_tabs(self.repo))[:3], ['Architektúra', 'Delivery', 'Denník'])
-        self.assertIn('| Change-id | Capability | R | Závisí od | Stav |', slurp(self.repo, 'product', '05.2-Tracker.md'))
+        self.assertIn('| Change-id | Capability | R | Závisí od | Stav | Commit | Dátum | Vlna | Boardy | Model | Odhad | '
+                      'Skutočnosť |', slurp(self.repo, 'product', '05.2-Tracker.md'))
         o = json.loads(run('preflight.py', '--repo', self.repo, env=dict(os.environ, GROOVIO_OPENSPEC='/usr/bin/true'))[1])
         self.assertEqual((o['lang'], o['backend'], o['stops']), ('sk', 'markdown', []))
         rc, out, err = run('mirror.py', '--repo', self.repo, '--print')

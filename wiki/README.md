@@ -8,7 +8,7 @@ The [README](../README.md) is the short tour. This wiki is the reference behind 
 
 | Page | Read it when |
 |---|---|
-| [Getting started](getting-started.md) | You install the plugin and ship your first change |
+| [Getting started](getting-started.md) | You install the plugin and ship your first change, or define a new product from an idea |
 | [How it works](how-it-works.md) | You want the whole picture: doc, router, lanes, workers, integrator |
 | [Product doc](product-doc.md) | You write requirements, briefs and decisions, or wonder what a Tracker state means |
 | [Glossary](glossary.md) | A word in a report means nothing to you |
@@ -23,14 +23,14 @@ The [README](../README.md) is the short tour. This wiki is the reference behind 
 | [Gates, evidence and review](gates-and-review.md) | When a run stops and asks you, what must hold before archive, verification levels V1–V4 |
 | [A shared machine](shared-machine.md) | Check slots, the heavy-command gate, the worktree gate, the reaper |
 | [Languages](languages.md) | Working in English, Slovak or any other language; keys and labels |
-| [Cost](cost.md) | What a change costs, how it is measured, `ship.budget`, worker models |
+| [Cost](cost.md) | What a change costs, the forecast before it is built and the actual cost after, calibration, `ship.budget`, the model router |
 
 ## Reference
 
 | Page | What it covers |
 |---|---|
 | [Skills](skills/README.md) | Every lane and reference skill, one page each |
-| [Agents](agents/README.md) | `ship-worker`, `ship-reviewer`, `ba-critic` |
+| [Agents](agents/README.md) | `ship-worker`, `ship-reviewer`, `ba-critic`, `readiness-auditor`, and the six `genesis-*` agents |
 | [Scripts](scripts/README.md) | Every script in `scripts/`, its options and output |
 | [Hooks](hooks.md) | The automatic mode: what runs at session start, around tool calls and at stop |
 | [Configuration](configuration.md) | Every `ship:` key, the `CLAUDE.md` lines, `.gitignore` |

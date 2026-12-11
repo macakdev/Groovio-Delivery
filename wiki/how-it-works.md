@@ -16,12 +16,12 @@ flowchart LR
     Base -- doc-push --> Doc
 ```
 
-1. **Capture.** You say "I want export to PDF". [`doc-sync`](skills/doc-sync.md) writes a requirement `R-NNN` with acceptance criteria, a brief, a Tracker row in state `proposed` and an Inbox row. No code changes yet. See [Product doc](product-doc.md).
+1. **Capture.** You say "I want export to PDF". [`doc-sync`](skills/doc-sync.md) writes a requirement `R-NNN` with acceptance criteria, a brief with its size, a Tracker row in state `proposed` (with a cost forecast) and an Inbox row. No code changes yet. See [Product doc](product-doc.md). A product that does not exist yet starts with [`genesis`](skills/genesis.md) instead: four researchers, a critic and one checkpoint with you, then the skeleton with its check command and a planned first phase in the doc.
 2. **Route.** [`route`](skills/route.md) reads the doc through scripts and sorts every change: ready, waiting on you, on a brief, on a design, on another change.
-3. **Decide and design.** What waits on you goes through [`decide`](skills/decide.md); a missing screen through [`design`](skills/design.md).
+3. **Decide and design.** What waits on you goes through [`decide`](skills/decide.md); a missing screen through [`design`](skills/design.md). Before a wave, [`readiness`](skills/readiness.md) finds everything a worker would stop on, settles it with you in one sitting (including gates answered in advance) and says what the wave will cost.
 4. **Build.** [`ship-change`](skills/ship-change.md) builds one ready change in this session. [`ship-wave`](skills/ship-wave.md) builds several side by side. Either way the change is an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change: proposal, design, tasks and spec deltas, written from the brief.
 5. **Prove.** Before archive the change passes the full checks, shows evidence when you can see it, and passes a fresh reviewer when it needs one. See [Gates, evidence and review](gates-and-review.md).
-6. **Merge.** The change is archived and fast-forwarded into your local base branch. Nothing is pushed.
+6. **Merge.** The change's actual cost is written next to its forecast (`## Cost` in `design.md`, see [Cost](cost.md)), then it is archived and fast-forwarded into your local base branch. Nothing is pushed.
 7. **Write back.** [`doc-push`](skills/doc-push.md) runs on its own after an archive and updates the Tracker, the requirements and the Inbox.
 8. **Afterwards.** [`verify`](skills/verify.md) asks for the checks only you can do; [`release`](skills/release.md) cuts a release.
 
@@ -37,7 +37,7 @@ A lane:
 
 ## Scripts parse, the model decides
 
-Everything deterministic is a script: parsing the doc ([`mirror.py`](scripts/mirror.md), [`pack.py`](scripts/pack.md)), routing ([`route.py`](scripts/route.md)), writing cells and rows ([`doc-ops.py`](scripts/doc-ops.md)), the self-check ([`change-check.py`](scripts/change-check.md)), locks ([`ship-lock.sh`](scripts/ship-lock.md)). The model reads their output and decides. This keeps the context small: the doc costs about 2k characters of context instead of the 200–400k it took to read the tabs directly.
+Everything deterministic is a script: parsing the doc ([`mirror.py`](scripts/mirror.md), [`pack.py`](scripts/pack.md)), routing ([`route.py`](scripts/route.md)), writing cells and rows ([`doc-ops.py`](scripts/doc-ops.md)), the self-check ([`change-check.py`](scripts/change-check.md)), locks ([`ship-lock.sh`](scripts/ship-lock.md)), forecasts, the model router and actual cost ([`forecast.py`](scripts/forecast.md)), the readiness audit ([`readiness.py`](scripts/readiness.md)), checking and rendering a genesis plan ([`genesis.py`](scripts/genesis.md)). The model reads their output and decides. This keeps the context small: the doc costs about 2k characters of context instead of the 200–400k it took to read the tabs directly.
 
 ## Two ways to build
 
@@ -52,7 +52,7 @@ Everything deterministic is a script: parsing the doc ([`mirror.py`](scripts/mir
 ### A wave
 
 - **Integrator.** The main thread. It claims the changes in the doc, builds a context pack for each ([`pack.py`](scripts/pack.md)), creates a worktree and spawns workers. Then it integrates finished changes one at a time: rebase, full checks in a slot, evidence and review, archive, fast-forward into the base. It is the only writer of the doc, the base branch and `CLAUDE.md`.
-- **Workers.** Two [`ship-worker`](agents/ship-worker.md) runs per change, one after the other. The first proposes and stops at `proposed`; a fresh one applies, verifies and stops before archive. Workers never rebase, merge, archive or touch the doc: their prompt says so, and [`worktree-gate.py`](scripts/worktree-gate.md) enforces the part that matters most, refusing writes, `cd` and git outside `.claude/worktrees/` and `.claude/ship/`.
+- **Workers.** Two [`ship-worker`](agents/ship-worker.md) runs per change, one after the other, on the model the router picks ([Cost](cost.md)). The first proposes and stops at `proposed`; a fresh one applies, verifies and stops before archive. Workers never rebase, merge, archive or touch the doc: their prompt says so, and [`worktree-gate.py`](scripts/worktree-gate.md) enforces the part that matters most, refusing writes, `cd` and git outside `.claude/worktrees/` and `.claude/ship/`.
 - **Resume.** Each worker keeps a `report.json` in its pack. A session that restarts finds the workers left running (SessionStart lists them), and `/groovio-delivery:ship-wave` resumes them.
 
 Details: the [`ship`](skills/ship.md) reference skill.

@@ -17,7 +17,7 @@ You do not call it by name. Its principle is that you use Claude Code freely and
 
 It is the skill behind these requests:
 
-- **Capturing a feature** ("I want a feature …", "add to the plan …"): plan it now, ship it later. Nothing changes in the code.
+- **Capturing a feature** ("I want a feature …", "add to the plan …"): plan it now, ship it later. Nothing changes in the code. A whole new product from an idea is not captured feature by feature: that is [`genesis`](genesis.md), which runs discovery, architecture, design and a planned Tracker in one go.
 - **A quick fix** ("no spec needed", "just fix it"): no change and no Inbox row; the record is the commit's trailers. The [`fix`](fix.md) lane runs one with checks.
 - **An edit in chat that should reach the code**: one Inbox row per change it needs.
 
@@ -45,8 +45,8 @@ For the full reports use its two lanes: [`doc-pull`](doc-pull.md) (what changed 
 1. **Shape it.** A feature that cannot be stated as one requirement with checkable criteria gets at most one question; otherwise Claude decides and notes the assumption. A change to an existing requirement updates that requirement instead of adding one.
 2. **Write it**, one feature at a time:
    - Requirements: a new `R-NNN`, Status `approved`, priority from your words (P1 when unstated), one sentence and 2 to 5 acceptance criteria.
-   - Delivery › Briefs: the brief under the proposed change-id (Scope, Out of scope, Done when, Verification, the decisions and boards). A change is "Ready" only with a brief.
-   - Delivery › Tracker: a row with the change-id, Status `proposed`.
+   - Delivery › Briefs: the brief under the proposed change-id (Scope, Out of scope, Done when, Verification, the decisions and boards, and **Size**: S up to 2 days, M up to a week, L more, of AI-first work, with the tag `spike`, `protocol`, `format`, `journal` or `performance` only when it is one, because the tag is what puts a change on the heavy model). A change is "Ready" only with a brief.
+   - Delivery › Tracker: a row with the change-id, Status `proposed`. When the Tracker has a `Forecast` column, its cell from [`forecast.py`](../scripts/forecast.md) `estimate <change-id>`, as `<size> · <model> · $<usd>`.
    - Map › Inbox: a row of Kind `change`, `new`.
    - A decision you stated becomes an AD `accepted`. One Claude had to assume becomes an AD `proposed`, plus a `decision` row blocking the change when a wrong guess would be expensive to undo.
    - UI without a board: the Tracker row names the board to draw, so the router shows "Waiting on design".

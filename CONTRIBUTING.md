@@ -13,8 +13,8 @@ Thanks for helping. This plugin runs unattended for hours on people's machines, 
 | Path | What lives there |
 |---|---|
 | `skills/<lane>/SKILL.md` | The procedures (lanes). The frontmatter `description` and `when_to_use` are the routing contract: they decide which sentence starts which lane. `ship`, `doc-sync` and `project-docs` are reference skills the lanes load. |
-| `agents/` | Subagents: `ship-worker` (builds one change in a worktree), `ship-reviewer` (fresh-eyes review before archive), `ba-critic`. |
-| `scripts/` | Everything deterministic, in stdlib-only Python and bash: doc parsing (`groovio_lib.py`, `mirror.py`, `pack.py`, `doc-ops.py`, `doc-snapshot.py`), routing (`route.py`), checks (`change-check.py`, `preflight.py`, `project-check.py`), locks (`ship-lock.sh`, `ship-check.sh`, `ship-reap.sh`), hooks, `init.py`, `language.py`, `usage.py`, `retro.py`. |
+| `agents/` | Subagents: `ship-worker` (builds one change in a worktree), `ship-reviewer` (fresh-eyes review before archive), `ba-critic`, `readiness-auditor`, and the genesis team (`genesis-market`, `genesis-scope`, `genesis-architect`, `genesis-design`, `genesis-critic`, `genesis-planner`). |
+| `scripts/` | Everything deterministic, in stdlib-only Python and bash: doc parsing (`groovio_lib.py`, `mirror.py`, `pack.py`, `doc-ops.py`, `doc-snapshot.py`), routing (`route.py`), checks (`change-check.py`, `preflight.py`, `project-check.py`, `readiness.py`), locks (`ship-lock.sh`, `ship-check.sh`, `ship-reap.sh`), hooks, `init.py`, `genesis.py`, `language.py`, cost (`usage.py`, `forecast.py`), `retro.py`. |
 | `hooks/hooks.json` | Wires the scripts into Claude Code's hooks (automatic mode). |
 | `locale/` | One file per built-in language: the labels of the product doc and the router's report lines. |
 | `tests/` | Seven test files; see below. |

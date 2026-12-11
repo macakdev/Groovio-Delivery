@@ -74,6 +74,14 @@ class Waves(unittest.TestCase):
         r = route.route(m, set(), parallel=2)
         self.assertEqual(r["wave"], ["a", "b"])
 
+    def test_forecast_line_sums_the_ready_changes(self):
+        a, b = ch("a", r=["R-1"]), ch("b", r=["R-2"])
+        a["forecast"] = "$3.00"
+        b["forecast"] = "M · $2.50"
+        out = route.text(route.route(mirror([a, b, ch("c", r=["R-3"])]), set(), parallel=2), "x", "t")
+        self.assertIn("pripravené ≈ $5.50 (2 z 3 s odhadom)", out)      # a mirror without `lang` is Slovak
+        self.assertNotIn("≈", route.text(route.route(mirror([ch("d")]), set(), parallel=2), "x", "t"))
+
     def test_shared_requirement_serialises(self):
         m = mirror([ch("a", r=["R-1"]), ch("b", r=["R-1"])])
         self.assertEqual(route.route(m, set(), parallel=2)["wave"], ["a"])

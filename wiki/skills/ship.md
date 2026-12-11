@@ -32,10 +32,12 @@ The doc, the canvas, the sync state, `CLAUDE.md` and focus-taking UI tests each 
 - **A ceiling on unseen work.** When the open `review` and `verify` Inbox rows reach `ship.review_limit` (default 8), no new change starts. Running workers finish; you are offered [`decide`](decide.md) and [`verify`](verify.md).
 - **Packs before claims.** Every pack is built first, so nothing is claimed that cannot be built. A missing brief, an undrawn board or a decision that is only proposed takes the change out of the wave.
 - **Two workers per change.** The first proposes, passes the self-check and stops at `proposed`. A fresh one, started with `resume: apply`, builds from the brief and the artifacts. This keeps the context of the apply run small: see [Cost](../cost.md).
-- **Worker models.** `ship.models.heavy` (default opus) only for a `spike-*` change, a protocol, file-format or journal change, or a performance budget. Everything else gets `ship.models.default` (default sonnet), a new package or dependency included. "It feels big" is not a reason.
-- **The budget check.** With `ship.budget` (USD at API price per 5 hours, for the whole account), [`usage.py`](../scripts/usage.md) runs before each spawn. Over the budget nothing new is spawned; running workers finish, and you choose: wait, continue over the budget for this wave, or stop.
-- **Integration, one change at a time,** in the order workers finish. A gate never holds up the others. Each integration: guard the checkout, rebase (the integrator resolves conflicts, never a worker), full checks in a slot, evidence and review, fold the worker's `CLAUDE.md` notes in within `ship.claude_md_budget`, archive, fast-forward merge, quiet doc push, clean-up.
-- **Gates relayed.** A worker at a gate sets its `report.json` to `gate`; the integrator marks the Tracker row and shows you the gate block. Your answer goes back to that worker, or to a fresh one with `resume: <answer>` if it is gone.
+- **Answers given up front.** [`readiness.py`](../scripts/readiness.md) `check` returns what [`readiness`](readiness.md) recorded with you for these changes: the focus answer (now, later, skip) and a 5-hour cap for the wave (the same rolling amount as `ship.budget`, which it replaces for this wave). They are used instead of asking again, as long as the changes' briefs and Tracker rows are unchanged and the record is under 7 days old; otherwise the questions are asked as usual and `/readiness` is mentioned once. A brief that already says "V3 after archive" answers the verification question too.
+- **Forecasts frozen at the claim.** Right after the claim commit, `forecast.py estimate <ids> --freeze` writes each change's `forecast.json` into its pack, once. See [Cost](../cost.md).
+- **Worker models.** The router decides: [`forecast.py`](../scripts/forecast.md) `model <id>`. The Tracker's `Model` cell when you filled it (`user`); `ship.models.heavy` (default opus) only for a `spike-*` change or a brief whose Size line carries the tag `spike`, `protocol`, `format`, `journal` or `performance`; everything else `ship.models.default` (default sonnet), a new package or dependency included. "It feels big" is not a reason, and the integrator never overrides the router on its own.
+- **The budget check.** With `ship.budget` (USD at API price per 5 hours, for the whole account), [`usage.py`](../scripts/usage.md) runs before each spawn. Over the budget nothing new is spawned; running workers finish, and you choose: wait, continue over the budget for this wave, or stop. With a 5-hour cap `/readiness` recorded for this wave, the check uses that cap instead of `ship.budget` (also when the key is not set) and asks nothing below it.
+- **Integration, one change at a time,** in the order workers finish. A gate never holds up the others. Each integration: guard the checkout, rebase (the integrator resolves conflicts, never a worker), full checks in a slot, evidence and review (the reviewer is spawned with the description `review <id>`, so its cost counts for the change), fold the worker's `CLAUDE.md` notes in within `ship.claude_md_budget`, the `## Cost` section (`forecast.py actual`; beyond `ship.forecast.variance` with a category and a reason from the facts it prints), archive, fast-forward merge, quiet doc push, clean-up. The `Shipped` block shows the cost against the forecast.
+- **Gates relayed.** A worker at a gate sets its `report.json` to `gate`; the integrator marks the Tracker row and shows you the gate block. Your answer goes back to that worker, or to a fresh one with `resume: <answer>` if it is gone. A gate the brief's `Pre-answered` line settles does not stop the worker: it applies the answer and records it under `## Agent decisions` ([Gates and review](../gates-and-review.md#pre-answered-gates)).
 - **Resume after a restart.** `report.json` outlives the session. A worker whose agent is gone is resumed in its worktree with `resume: continue`; one that stopped at `proposed` gets its apply worker. Before that, [`ship-reap.sh`](../scripts/ship-reap.md) stops the test runners, browsers and servers it left behind. A resumed change is never claimed again.
 - **Heavy commands only in a slot,** for the integrator and the workers alike: [`ship-check.sh`](../scripts/ship-check.md) or [`ship-lock.sh`](../scripts/ship-lock.md). See [Shared machine](../shared-machine.md).
 
@@ -44,7 +46,11 @@ The command shapes, as the integrator runs them:
 ```sh
 scripts/wave-preflight.sh main
 python3 -I scripts/route.py --parallel 2
+python3 -I scripts/readiness.py check add-export add-sync
+python3 -I scripts/forecast.py estimate add-export add-sync --freeze
+python3 -I scripts/forecast.py model add-export
 python3 -I scripts/usage.py --window --budget 150
+python3 -I scripts/forecast.py actual add-export --write
 scripts/ship-reap.sh --kill .claude/worktrees/<change-id>
 ```
 
@@ -59,6 +65,7 @@ All in the main checkout and ignored by git; the project's `.gitignore` must lis
 | `.claude/ship/<change-id>/boards/` | The board files, or the board images without a canvas |
 | `.claude/ship/<change-id>/report.json` | The worker's state and result; it outlives the session |
 | `.claude/ship/<change-id>/review.json` | The reviewer's verdict and findings |
+| `.claude/ship/<change-id>/forecast.json` | The forecast frozen at the claim; the actual cost is measured against it |
 | `.claude/ship/<change-id>/logs/` | Check logs of the worker and of the integration |
 
 See [Files](../files.md).
@@ -72,5 +79,7 @@ See [Files](../files.md).
 ## Related
 
 - [`ship-wave`](ship-wave.md), [`ship-change`](ship-change.md): the lanes that use this protocol.
+- [`readiness`](readiness.md): settles a wave's questions before it starts.
+- [`forecast.py`](../scripts/forecast.md): the model router, the frozen forecast and the `## Cost` section.
 - [`ship-worker`](../agents/ship-worker.md), [`ship-reviewer`](../agents/ship-reviewer.md): the two subagents.
 - [How it works](../how-it-works.md), [Gates and review](../gates-and-review.md), [Cost](../cost.md), [Shared machine](../shared-machine.md).

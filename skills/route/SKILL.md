@@ -26,6 +26,7 @@ The router prints these names in the project's language (the locale's `ui` lines
 |---|---|---|
 | Ready | `proposed`, all `Depends on` archived, every board in Boards exists, no open `decision` row names it | `/ship-change <id>` |
 | Parallel | ready changes with no shared capability, R or board | `/ship-wave --parallel N` |
+| Forecast | the sum of the Tracker's `Forecast` cells of the ready changes (only when the Tracker has that column) | `/readiness` before a wave |
 | No brief | dependencies archived, but Delivery › Briefs has no brief for it: never started, a builder does not write its own task | write the brief (or "write the brief for <id>", which is shown to the user before it counts) |
 | Waiting on you | dependencies archived, but an open `decision` Inbox row names it | `/decide` |
 | Waiting on design | dependencies archived, a board in Boards is not drawn yet (not in the mirror's `boards`) | `/design <id>` |

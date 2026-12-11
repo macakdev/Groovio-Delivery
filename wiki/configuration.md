@@ -119,11 +119,13 @@ See [A shared machine](shared-machine.md).
 |---|---|
 | `models` | Worker and reviewer models (below) |
 | `models.default` | The worker model. Default `sonnet`. |
-| `models.heavy` | The model for spikes, protocols, file formats, journals and performance budgets. Default `opus`. |
+| `models.heavy` | The model for a `spike-*` change and for a brief whose Size line carries the tag `spike`, `protocol`, `format`, `journal` or `performance`. Default `opus`. |
 | `models.review` | The reviewer's model. Default: the session's model. |
 | `budget` | USD at API price per 5 hours, across the account. No worker is spawned past it. |
+| `forecast` | Settings of the cost forecast (below) |
+| `forecast.variance` | Percent. How far a change's actual cost may differ from its frozen forecast, over or under, before the archive needs a category and one sentence of reason in its `## Cost` section. Default 30. |
 
-See [Cost](cost.md).
+The model a worker gets is picked by the router, [`forecast.py`](scripts/forecast.md) `model`: the Tracker's `Model` cell when you filled it, else `models.heavy` for a `spike-*` change or a brief whose Size line carries one of the tags `spike`, `protocol`, `format`, `journal`, `performance`, else `models.default`. See [Cost](cost.md).
 
 ### Release
 
@@ -194,6 +196,8 @@ ship:
     paths: [Sources/Auth/*, '*.entitlements']
   review_limit: 8
   budget: 150
+  forecast:
+    variance: 30
   models:
     default: sonnet
     heavy: opus

@@ -38,6 +38,14 @@ python3 -I scripts/route.py [--repo DIR] [--mirror FILE] [--parallel N] [--json]
 
 Without `--json`: the report in the project's language, the same lines the [`route`](../skills/route.md) lane prints. Its buckets are described there.
 
+When ready changes have a `Forecast` cell in the Tracker (the mirror's `forecast`), a line after Parallel sums the dollar amounts in those cells (ui key `route.forecast`):
+
+```text
+Forecast:     ready ≈ $5.50 (2 of 3 with a forecast) — /readiness before a wave
+```
+
+The line is left out when no ready change has a priced Forecast cell. It is not in the `--json` output.
+
 With `--json`:
 
 ```json
@@ -61,4 +69,6 @@ With `--change ID`: `{"bucket": "<bucket>", "id": "<id>", …}`, or `{"bucket": 
 ## Related
 
 - [`mirror.py`](mirror.md) builds the mirror this script reads.
+- [`readiness.py`](readiness.md) imports the router for a wave's parallel set.
+- [Cost](../cost.md): where the Forecast cells come from.
 - [Files the plugin keeps](../files.md): where the mirror lives.

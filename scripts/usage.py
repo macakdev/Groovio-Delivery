@@ -5,6 +5,9 @@
     usage.py --window [HOURS] [--budget USD] [--projects-dir <dir>]
         one line: the API price of every session of the account in the last HOURS (default 5);
         with --budget, exit 1 when it is reached (the `ship.budget` check before a worker spawn)
+    usage.py --change <id> [--repo <project>] [--projects-dir <dir>] [--json]
+        what one change cost so far: its workers and reviewers, or, for a change built inline by
+        /ship-change, the main sessions that worked on it between its claim and its archive
 
 Reads ~/.claude/projects/<encoded repo path>/ and <encoded repo path>--*/ (worktree sessions), the path
 as given and resolved (the main sessions and their
@@ -13,13 +16,25 @@ writes one call on several lines) and prints:
 
 - per change: its ship workers (meta description `ship <id>` or `ship <id> apply`),
   their models, calls, the context a worker ended with (the largest, when
-  a change had several) and the weight;
+  a change had several) and the weight; its reviewers (`ship-reviewer`, description
+  `review <id>`) beside them;
 - per day: the weight and the heaviest 5-hour window, all sessions of the project.
+
+tok is the raw token count of a call: input + cache write + cache read + output. Most of it
+is cache reads, so it says little about price; it is what a usage limit sees.
+
+--change, inline: a change without workers was built in a main session. Its calls are those of
+the project's main transcripts between the claim commit (`chore: doc-pull … <id>`, else the first
+`<id>: …` commit) and the `<id>: archive` commit (else now), in sessions that name the change-id
+inside that window. Another session of the same project working on the same change in that
+window would count too; the integrator of a wave is never counted (a change with workers is
+measured by its workers and reviewers only).
 
 Weight approximates API price in units of one opus input token: opus and fable 1,
 sonnet 0.6, haiku 0.2, an unknown model 1, synthetic messages 0; input 1, cache
-write 1.25 (2 with the 1-hour cache), cache read 0.1, output 5. Per change it
-counts the ship workers only (not the integrator's main session, not the reviewer). How a subscription counts usage is not published, so compare
+write 1.25 (2 with the 1-hour cache), cache read 0.1, output 5. Per change the table
+counts the ship workers only (not the integrator's main session; the reviewers are in the
+JSON under `review`, and --change adds them). How a subscription counts usage is not published, so compare
 weights with each other (before and after a plugin change), not with a bill.
 
 usd is Claude Code's own API price of a session (the highest, i.e. the latest,
@@ -33,9 +48,13 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 MODEL = (('haiku', 0.2), ('sonnet', 0.6), ('opus', 1.0), ('fable', 1.0))
+# USD per weight unit when a session has no cost-state and the project has no session that does:
+# the median of 252 sessions of 2026-11/12 (p10 2.46, p90 4.00 per million).
+FALLBACK_RATE = 3.18e-6
 
 
 def model_mult(model):
@@ -78,9 +97,10 @@ def calls(path, since):
                 continue
             seen.add(key)
             u = m['usage']
-            yield {'ts': ts, 'model': m.get('model') or '',
-                   'ctx': sum(u.get(k, 0) or 0 for k in ('input_tokens', 'cache_read_input_tokens',
-                                                          'cache_creation_input_tokens')),
+            ctx = sum(u.get(k, 0) or 0 for k in ('input_tokens', 'cache_read_input_tokens',
+                                                  'cache_creation_input_tokens'))
+            yield {'ts': ts, 'model': m.get('model') or '', 'ctx': ctx,
+                   'tok': ctx + (u.get('output_tokens', 0) or 0),
                    'w': weight(u, m.get('model'))}
 
 
@@ -90,77 +110,193 @@ def encodings(path):
     return {re.sub(r'[^A-Za-z0-9]', '-', p) for p in (os.path.abspath(path), os.path.realpath(path))}
 
 
-def collect(repo, projects_dir, since):
+def project_dirs(repo, projects_dir):
+    """The project's transcript folders: its own and those of its worktrees (`<encoded path>--…`)."""
     prefixes = encodings(repo)
-    dirs = [d for d in glob.glob(os.path.join(projects_dir, '*'))
+    return [d for d in glob.glob(os.path.join(projects_dir, '*'))
             if any(os.path.basename(d) == p or os.path.basename(d).startswith(p + '--') for p in prefixes)]
-    changes = collections.defaultdict(lambda: {'workers': 0, 'models': collections.Counter(), 'calls': 0,
-                                               'endctx': 0, 'w': 0.0, 'usd': 0.0})
-    everything = []
-    # Claude Code's own price of a session (cost-state, subagents included), spread over
-    # its calls by weight: usd per weight unit, per session.
-    rate, workers = {}, []
-    for d in dirs:
+
+
+def new_change():
+    return {'workers': 0, 'models': collections.Counter(), 'calls': 0, 'endctx': 0, 'w': 0.0, 'usd': 0.0,
+            'tok': 0, 'reviewers': 0, 'review': {'calls': 0, 'w': 0.0, 'usd': 0.0, 'tok': 0}, 'est': False}
+
+
+def agent_meta(path):
+    meta_path = path[:-len('.jsonl')] + '.meta.json'
+    try:
+        with open(meta_path, encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def sessions(repo, projects_dir):
+    """Every session of the project: (main transcript, {file: calls}), each call with its `usd`.
+
+    Claude Code's own price of a session (cost-state, subagents included) is spread over its calls by
+    weight. A session without a cost-state line (one still running, or cut off) is priced at the median
+    usd per weight unit of the project's other sessions, else at FALLBACK_RATE; its calls carry `est`."""
+    out, rates = [], []
+    for d in project_dirs(repo, projects_dir):
         for main in glob.glob(os.path.join(d, '*.jsonl')):
             sid = os.path.basename(main)[:-len('.jsonl')]
             files = [main] + glob.glob(os.path.join(d, sid, 'subagents', '*.jsonl'))
             per_file = {f: list(calls(f, '')) for f in files}
             total = sum(r['w'] for rows in per_file.values() for r in rows)
             usd = session_cost(main)
-            rate[sid] = usd / total if total and usd else 0.0
-            for f, rows_all in per_file.items():
-                rows = [r for r in rows_all if r['ts'][:10] >= since]
-                for r in rows:
-                    r['usd'] = r['w'] * rate[sid]
-                everything.extend(rows)
-                if rows and f != main:
-                    workers.append((f, rows))
-    for f, rows in workers:
-        meta_path = f[:-len('.jsonl')] + '.meta.json'
-        if not os.path.exists(meta_path):
+            rate = usd / total if total and usd else None
+            if rate is not None and total > 1e5:
+                rates.append(rate)
+            out.append((main, per_file, rate))
+    fallback = sorted(rates)[len(rates) // 2] if rates else FALLBACK_RATE
+    for main, per_file, rate in out:
+        for rows in per_file.values():
+            for r in rows:
+                r['usd'] = r['w'] * (rate if rate is not None else fallback)
+                if rate is None and r['w']:
+                    r['est'] = True
+        yield main, per_file
+
+
+def collect(repo, projects_dir, since):
+    changes = collections.defaultdict(new_change)
+    everything, agents = [], []
+    for main, per_file in sessions(repo, projects_dir):
+        for f, rows_all in per_file.items():
+            rows = [r for r in rows_all if r['ts'][:10] >= since]
+            everything.extend(rows)
+            if rows and f != main:
+                agents.append((f, rows))
+    for f, rows in agents:
+        meta = agent_meta(f)
+        if not meta:
             continue
-        try:
-            with open(meta_path, encoding='utf-8') as fh:
-                meta = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        if not str(meta.get('agentType', '')).endswith('ship-worker'):
-            continue
+        kind = str(meta.get('agentType', ''))
         words = str(meta.get('description', '')).split()
-        cid = words[1] if len(words) > 1 and words[0].lower() == 'ship' else '?'
-        c = changes[cid]
-        c['workers'] += 1
-        c['models'][short_model(rows[0]['model'])] += 1
-        c['calls'] += len(rows)
-        c['endctx'] = max(c['endctx'], max(rows, key=lambda r: r['ts'])['ctx'])
-        c['w'] += sum(r['w'] for r in rows)
-        c['usd'] += sum(r['usd'] for r in rows)
+        est = any(r.get('est') for r in rows)
+        if kind.endswith('ship-worker'):
+            cid = words[1] if len(words) > 1 and words[0].lower() == 'ship' else '?'
+            c = changes[cid]
+            c['workers'] += 1
+            c['models'][short_model(rows[0]['model'])] += 1
+            c['calls'] += len(rows)
+            c['endctx'] = max(c['endctx'], max(rows, key=lambda r: r['ts'])['ctx'])
+            c['w'] += sum(r['w'] for r in rows)
+            c['usd'] += sum(r['usd'] for r in rows)
+            c['tok'] += sum(r['tok'] for r in rows)
+            c['est'] = c['est'] or est
+        elif kind.endswith('ship-reviewer') and len(words) > 1 and words[0].lower() == 'review':
+            c = changes[words[1]]
+            c['reviewers'] += 1
+            for k in ('w', 'usd', 'tok'):
+                c['review'][k] += sum(r[k] for r in rows)
+            c['review']['calls'] += len(rows)
+            c['est'] = c['est'] or est
     return changes, everything
+
+
+def git_times(repo, cid):
+    """(start, end) of a change in epoch seconds from the repo's history: its claim and its archive."""
+    out = subprocess.run(['git', '-C', repo, 'log', '--format=%at%x1f%s'], capture_output=True, text=True).stdout
+    claim = first = archive = None
+    word = re.compile(r'(?<![a-z0-9-])' + re.escape(cid) + r'(?![a-z0-9-])')
+    for line in out.splitlines():            # newest first
+        t, _, s = line.partition('\x1f')
+        if not t.isdigit():
+            continue
+        t = int(t)
+        if s == f'{cid}: archive' and archive is None:
+            archive = t
+        elif s.startswith(f'{cid}: '):
+            first = t
+        elif s.startswith('chore: doc-pull') and word.search(s) and claim is None:
+            claim = t
+    return (claim or first), archive
+
+
+def iso(epoch):
+    return dt.datetime.fromtimestamp(epoch, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+
+
+def names_change(path, cid, start, end):
+    """Whether a main transcript names the change-id on a line written inside [start, end]."""
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            if cid not in line:
+                continue
+            m = re.search(r'"timestamp"\s*:\s*"([^"]+)"', line)
+            if m and start <= m.group(1)[:19] <= end:
+                return True
+    return False
+
+
+def change_actual(repo, projects_dir, cid, now=None, git_repo=None):
+    """What one change cost: workers and reviewers, else (inline) the main sessions that built it.
+
+    `repo` names the transcript folders (the main checkout); `git_repo` is the checkout whose history
+    holds the change's commits (a worktree or the change branch), default `repo`."""
+    changes, _ = collect(repo, projects_dir, '')
+    c = changes.get(cid) or new_change()
+    out = {'change': cid, 'mode': 'wave' if c['workers'] else 'none', 'workers': c['workers'],
+           'models': dict(c['models']), 'extraWorkers': max(c['workers'] - 2, 0), 'reviewers': c['reviewers'],
+           'calls': c['calls'] + c['review']['calls'], 'endctx': c['endctx'],
+           'w': c['w'] + c['review']['w'], 'usd': c['usd'] + c['review']['usd'], 'tok': c['tok'] + c['review']['tok'],
+           'window': None, 'usdEstimated': c['est']}
+    if c['workers']:
+        return out
+    start, end = git_times(git_repo or repo, cid)
+    if start is None:
+        return out
+    end = end if end is not None else (now if now is not None else dt.datetime.now(dt.timezone.utc).timestamp())
+    lo, hi = iso(start), iso(end)
+    out['window'] = {'start': lo, 'end': hi}
+    models = collections.Counter()
+    for main, per_file in sessions(repo, projects_dir):
+        rows = [r for r in per_file[main] if lo <= r['ts'][:19] <= hi]
+        if not rows or not names_change(main, cid, lo, hi):
+            continue
+        out['mode'] = 'inline'
+        models[short_model(rows[0]['model'])] += 1
+        out['calls'] += len(rows)
+        out['endctx'] = max(out['endctx'], max(rows, key=lambda r: r['ts'])['ctx'])
+        for k in ('w', 'usd', 'tok'):
+            out[k] += sum(r[k] for r in rows)
+        out['usdEstimated'] = out['usdEstimated'] or any(r.get('est') for r in rows)
+    if models:
+        out['models'] = dict(models)
+    return out
 
 
 def window_usage(projects_dir, hours, now=None):
     """API price (usd) and weight of every call in the last `hours`, all projects of the account.
 
     The usage limit is per account, so a wave's budget counts every session, not only the project's.
-    Only sessions with a file written inside the window are read."""
+    Only sessions with a file written inside the window are read. A session without a cost-state line
+    (one still running writes none yet) is priced like `sessions` does: the median rate of the others."""
     now = now if now is not None else dt.datetime.now(dt.timezone.utc).timestamp()
     cutoff = now - hours * 3600
     cutoff_iso = dt.datetime.fromtimestamp(cutoff, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
-    usd = w = 0.0
+    read, rates = [], []
     for main in glob.glob(os.path.join(projects_dir, '*', '*.jsonl')):
         sid_dir = main[:-len('.jsonl')]
         files = [main] + glob.glob(os.path.join(sid_dir, 'subagents', '*.jsonl'))
         if max(os.path.getmtime(f) for f in files) < cutoff:
             continue
-        per_file = [list(calls(f, '')) for f in files]
-        total = sum(r['w'] for rows in per_file for r in rows)
+        rows = [r for f in files for r in calls(f, '')]
+        total = sum(r['w'] for r in rows)
         cost = session_cost(main)
-        rate = cost / total if total and cost else 0.0
-        for rows in per_file:
-            for r in rows:
-                if r['ts'][:19] >= cutoff_iso:
-                    w += r['w']
-                    usd += r['w'] * rate
+        rate = cost / total if total and cost else None
+        if rate is not None and total > 1e5:
+            rates.append(rate)
+        read.append((rows, rate))
+    fallback = sorted(rates)[len(rates) // 2] if rates else FALLBACK_RATE
+    usd = w = 0.0
+    for rows, rate in read:
+        for r in rows:
+            if r['ts'][:19] >= cutoff_iso:
+                w += r['w']
+                usd += r['w'] * (rate if rate is not None else fallback)
     return usd, w
 
 
@@ -212,7 +348,19 @@ def main(argv):
     ap.add_argument('--window', type=float, nargs='?', const=5.0,
                     help='only the last N hours (default 5), every project of the account; one line')
     ap.add_argument('--budget', type=float, help='with --window: USD at API price; exit 1 when reached')
+    ap.add_argument('--change', help='what one change cost so far (workers and reviewers, or inline)')
     a = ap.parse_args(argv)
+    if a.change:
+        o = change_actual(a.repo, a.projects_dir, a.change)
+        if a.json:
+            json.dump(o, sys.stdout, indent=1)
+            print()
+        else:
+            models = ' '.join(f'{k}×{n}' for k, n in sorted(o['models'].items())) or '–'
+            print(f'{o["change"]}: {o["mode"]} · ${o["usd"]:.2f} · {o["tok"] / 1e6:.1f}M tok · weight {o["w"] / 1e6:.1f}M'
+                  f' · workers {o["workers"]} ({models}) · reviewers {o["reviewers"]} · calls {o["calls"]}'
+                  f' · end ctx {o["endctx"] // 1000}k')
+        return 0
     if a.window is not None:
         usd, w = window_usage(a.projects_dir, a.window)
         if a.budget:
@@ -226,12 +374,13 @@ def main(argv):
     per_day = days(rows)
     if a.json:
         json.dump({'since': a.since,
-                   'changes': {k: dict(v, models=dict(v['models'])) for k, v in changes.items()},
+                   'changes': {k: dict(v, models=dict(v['models'])) for k, v in changes.items() if v['workers']},
                    'days': {k: {'weight': v[0], 'peak5h': v[1], 'usd': v[2]} for k, v in sorted(per_day.items())}},
                   sys.stdout, indent=1)
         print()
         return 0
     print(f'since {a.since}; weight in millions, usd = API price by Claude Code (see --help)')
+    changes = {k: v for k, v in changes.items() if v['workers']}
     if changes:
         print('change                              workers models          calls  end ctx  weight     usd')
         for cid, c in sorted(changes.items(), key=lambda x: -x[1]['w']):

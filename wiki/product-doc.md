@@ -24,7 +24,7 @@ Nine core tabs, always in this order. A Markdown doc names its files by the labe
 | File | Tab | Holds |
 |---|---|---|
 | `00-Map.md` | Map | Links, the **Inbox**, the tab registry, the ID glossary. Sub-tab Inbox archive (`00.1-`) |
-| `01-Product.md` | Product | Summary, problem, persona, goals, non-goals, user stories, success metrics, risks. Sub-tab Business analysis when the [`business-analyst`](skills/business-analyst.md) lane ran |
+| `01-Product.md` | Product | Summary, problem, persona, goals, non-goals, user stories, success metrics, risks. Sub-tab Business analysis when the [`business-analyst`](skills/business-analyst.md) lane ran; sub-tab Discovery (always `working`: the demand map, the sources, the critic's objections not accepted) when [`genesis`](skills/genesis.md) defined the product |
 | `02-Requirements.md` | Requirements | The overview table of every `R-NNN`, then one section per requirement with its acceptance criteria |
 | `03-Architecture.md` | Architecture | The current state only. Sub-tab **Decisions** (`03.1-`): the decision register |
 | `04-Design.md` | Design | The board map (Screens), tokens, principles, chosen variants |
@@ -61,7 +61,7 @@ IDs are never reused or renumbered. A changed decision gets a new AD that supers
 
 ## The Tracker
 
-`Change-id | Capability | R | Depends on | Status | Commit | Date`, usually followed by `Wave` and `Boards`.
+`Change-id | Capability | R | Depends on | Status | Commit | Date`, usually followed by `Wave` and `Boards`, then the cost columns `Model | Forecast | Actual`.
 
 | State | Meaning |
 |---|---|
@@ -74,6 +74,16 @@ IDs are never reused or renumbered. A changed decision gets a new AD that supers
 
 What blocks a change is never stored in a column. The router derives it from `Depends on`, from `Boards` against Design › Screens, from open `decision` rows in the Inbox, and from whether Briefs has a brief. Old rows move to the Tracker archive once ten or more `archived` or `rejected` rows are older than 14 days.
 
+The three cost columns are optional. A doc from [`init`](skills/init.md) or [`genesis`](skills/genesis.md) has them; [`readiness`](skills/readiness.md) adds them to an older Tracker. Without them everything works, and the forecast and actual cost live only in reports and in each archived change's `## Cost`.
+
+| Column | Written by | Holds |
+|---|---|---|
+| `Model` | You | Empty (`–`) lets the router choose the workers' model; `sonnet` or `opus` overrides it for that change |
+| `Forecast` | The lane that plans the change ([`doc-sync`](skills/doc-sync.md), [`readiness`](skills/readiness.md), [`genesis`](skills/genesis.md)) | `<size> · <model> · $<usd>`, e.g. `M · sonnet · $3.00` |
+| `Actual` | [`doc-push`](skills/doc-push.md), after the archive | `$<usd> (<±n %>, <category>)`, from the change's `## Cost` |
+
+The actual cost is measured against the forecast frozen when the change was claimed, never against a later edit of the cell. See [Cost](cost.md).
+
 ## Briefs
 
 One brief per change, under a heading that is the change-id. **A change without a brief is never ready.** A worker in a wave never writes its own task; an inline `ship-change` may draft a missing brief, but shows it to you once before it counts.
@@ -85,9 +95,15 @@ One brief per change, under a heading that is the change-id. **A change without 
 **Done when:** one checkable sentence; it becomes a scenario of the spec.
 **Verification:** V1 | V2 | V3 | V4, what proves it, and "after archive" when you agreed to verify later.
 **AD:** the decisions it stands on. **Boards:** the board titles, or `no board`.
+**Size:** S | M | L, with `(spike)`, `(protocol)`, `(format)`, `(journal)` or `(performance)` when it is one — why, in a few words.
+**Pre-answered:** (optional) G<n>: the answer; G<n>: …
 ```
 
 The verification levels are explained in [Gates, evidence and review](gates-and-review.md#verification-levels).
+
+**Size** is the forecast's input: S is up to 2 days of AI-first work, M up to a week, L more (and a candidate for splitting). A brief without it is forecast as M with a warning, and [`readiness`](skills/readiness.md) lists it as a fix. The tag in brackets is what the model router reads: only those five kinds of change get the heavy model, never one that is merely large. See [Cost](cost.md).
+
+**Pre-answered** is written by [`readiness`](skills/readiness.md) with you. It settles the gates it names before the build, so a wave does not stop on them, and never covers money, accounts, contracts, secrets, the data of real users or a security warning. See [Gates, evidence and review](gates-and-review.md#pre-answered-gates).
 
 ## The Inbox
 
@@ -107,12 +123,14 @@ A `decision` row blocks the changes it names until you answer it with [`decide`]
 Say it, in chat or in the CLI: "I want a feature …", "add to the plan …". [`doc-sync`](skills/doc-sync.md) writes, one feature at a time:
 
 - a requirement `R-NNN`, status `approved`, with 2–5 acceptance criteria;
-- the brief;
-- a Tracker row in state `proposed`;
+- the brief, with its Size line;
+- a Tracker row in state `proposed`, with its forecast when the Tracker has the `Forecast` column;
 - an Inbox row of kind `change`;
 - an AD for each decision you stated, and a `decision` Inbox row for one it had to assume when a wrong guess would be expensive.
 
 No OpenSpec proposal yet: it is written from the brief when the change is shipped. With a Markdown doc these writes are committed on the base branch. "Someday" ideas go only to Roadmap.
+
+A whole new product is not captured feature by feature. [`genesis`](skills/genesis.md) fills the doc in one run: Product, Requirements, Architecture and Decisions, Design › Principles and Screens, Roadmap, Product › Discovery, and a Tracker with a brief and a forecast for every change of the first phase.
 
 ## The sync state
 

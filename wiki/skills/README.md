@@ -11,6 +11,7 @@ Type a lane as `/groovio-delivery:<name>`, or just say what you want: "what's ne
 | Skill | What it does |
 |---|---|
 | [`init`](init.md) | Sets a project up in one conversation: language, doc backend, stack detection, the `ship:` block, the doc skeleton, the heavy-command gate |
+| [`genesis`](genesis.md) | A new product from an idea to a first phase ready to build: four researchers, a critic, the skeleton, a planned Tracker with briefs and a forecast |
 | [`upgrade`](upgrade.md) | Brings a project up to date with a newer plugin version |
 | [`doc-migrate`](doc-migrate.md) | One-time migration of an old Claude Doc to doc-sync schema 2. Only you start it. |
 
@@ -19,6 +20,7 @@ Type a lane as `/groovio-delivery:<name>`, or just say what you want: "what's ne
 | Skill | What it does |
 |---|---|
 | [`route`](route.md) | Read-only: what is ready, what waits on you, a brief, a design or a dependency; the critical path; a parallel wave |
+| [`readiness`](readiness.md) | Before a wave: every gap a worker would stop on, settled with you in one sitting, and what the wave will cost |
 | [`decide`](decide.md) | The decisions waiting on you, most blocking first, with options and a recommendation |
 | [`design`](design.md) | Design variants on the Design canvas, your pick, the winner promoted |
 | [`business-analyst`](business-analyst.md) | What in a product is worth selling, keeping or cutting, checked by a fresh critic; proposals go to `decide` |

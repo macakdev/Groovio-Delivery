@@ -78,6 +78,23 @@ class Usage(unittest.TestCase):
         self.assertAlmostEqual(c['w'], 1_000_000 + 100_000 + 3_000_000)
         self.assertAlmostEqual(c['usd'], 41.0)
 
+    def test_tokens_and_reviewer(self):
+        c = self.run_json()['changes']['add-x']
+        self.assertEqual(c['tok'], 10_000_000 + 100_000 + 1_000_000)   # raw: cache reads count in full
+        self.assertEqual(c['reviewers'], 1)
+        self.assertEqual(c['review']['calls'], 1)
+        self.assertAlmostEqual(c['review']['w'], 500)
+
+    def test_change_with_workers(self):
+        p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', self.repo, '--projects-dir', self.pdir,
+                            '--change', 'add-x', '--json'], capture_output=True, text=True, check=True)
+        o = json.loads(p.stdout)
+        self.assertEqual(o['mode'], 'wave')
+        self.assertEqual((o['workers'], o['reviewers'], o['extraWorkers'], o['calls']), (2, 1, 0, 4))
+        self.assertAlmostEqual(o['w'], 4_100_500)                       # workers and the reviewer
+        self.assertEqual(o['tok'], 11_100_500)
+        self.assertIsNone(o['window'])                                  # the integrator never counts
+
     def test_days_and_peak(self):
         d = self.run_json()['days']
         total = 1000 + 1_100_000 + 3_000_000 + 500 + 0.2 * 1000   # the integrator's duplicate line counts once
@@ -86,7 +103,8 @@ class Usage(unittest.TestCase):
         self.assertAlmostEqual(day['weight'], total)
         # 08:00–11:00 fall in one 5-hour window; 23:00 does not
         self.assertAlmostEqual(day['peak5h'], total - 200)
-        self.assertAlmostEqual(day['usd'], (total - 200) * 1e-5)  # the worktree session has no cost-state
+        # the worktree session has no cost-state: it is priced at the project's median rate (1e-5 per unit)
+        self.assertAlmostEqual(day['usd'], total * 1e-5)
 
     def test_text_output(self):
         p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', self.repo, '--since', '2026-11-15',
@@ -104,6 +122,54 @@ class Usage(unittest.TestCase):
         p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', link, '--projects-dir', self.pdir,
                             '--since', '2026-11-20', '--json'], capture_output=True, text=True)
         self.assertIn('add-x', json.loads(p.stdout)['changes'])
+
+
+class Inline(unittest.TestCase):
+    """--change for a change built inline: main sessions between its claim and its archive."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix='usage-i-')
+        self.repo = os.path.join(self.tmp, 'proj')
+        subprocess.run(['git', 'init', '-q', '-b', 'main', self.repo], check=True)
+        for subject, minute in (('chore: doc-pull add-y', 0), ('add-y: propose', 10), ('add-y: archive', 40)):
+            env = dict(os.environ, GIT_AUTHOR_DATE=f'2026-11-20T10:{minute:02d}:00Z',
+                       GIT_COMMITTER_DATE=f'2026-11-20T10:{minute:02d}:00Z')
+            subprocess.run(['git', '-C', self.repo, 'commit', '-q', '--allow-empty', '-m', subject],
+                           check=True, env=env)
+        enc = ''.join(c if c.isalnum() else '-' for c in os.path.realpath(self.repo))
+        self.pdir = os.path.join(self.tmp, 'projects')
+        os.makedirs(os.path.join(self.pdir, enc))
+        prompt = json.dumps({'type': 'user', 'timestamp': '2026-11-20T10:01:00Z',
+                             'message': {'role': 'user', 'content': '/ship-change add-y'}})
+        with open(os.path.join(self.pdir, enc, 's3.jsonl'), 'w') as fh:
+            fh.write('\n'.join([call('2026-11-20T09:50:00Z', 'claude-opus-5-5', 'b1', inp=7),   # before the claim
+                                prompt,
+                                call('2026-11-20T10:05:00Z', 'claude-opus-5-5', 'b2', inp=1000, cr=9000),
+                                call('2026-11-20T10:30:00Z', 'claude-opus-5-5', 'b3', out=200),
+                                call('2026-11-20T11:00:00Z', 'claude-opus-5-5', 'b4', inp=7),   # after the archive
+                                json.dumps({'type': 'cost-state', 'totalCostUSD': 1.0})]) + '\n')
+        # another session in the window that never names the change
+        with open(os.path.join(self.pdir, enc, 's4.jsonl'), 'w') as fh:
+            fh.write(call('2026-11-20T10:20:00Z', 'claude-opus-5-5', 'c1', inp=5000) + '\n')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_inline_window(self):
+        p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', self.repo, '--projects-dir', self.pdir,
+                            '--change', 'add-y', '--json'], capture_output=True, text=True, check=True)
+        o = json.loads(p.stdout)
+        self.assertEqual(o['mode'], 'inline')
+        self.assertEqual(o['calls'], 2)
+        self.assertEqual(o['tok'], 10_200)
+        self.assertAlmostEqual(o['w'], 1000 + 900 + 1000)
+        self.assertEqual(o['window'], {'start': '2026-11-20T10:00:00', 'end': '2026-11-20T10:40:00'})
+        self.assertEqual(o['models'], {'opus': 1})
+
+    def test_unknown_change(self):
+        p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', self.repo, '--projects-dir', self.pdir,
+                            '--change', 'add-z'], capture_output=True, text=True, check=True)
+        self.assertIn('add-z: none · $0.00', p.stdout)
 
 
 class Window(unittest.TestCase):
@@ -147,6 +213,15 @@ class Window(unittest.TestCase):
 
     def test_custom_hours(self):
         self.assertIn('window 8 h: $5.0, weight 5.0M', self.run_window('8').stdout)
+
+    def test_session_without_cost_state(self):
+        # a running session writes no cost-state yet: it is priced at the median rate of the others, never $0
+        import datetime as dt
+        now = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+        os.makedirs(os.path.join(self.tmp, '-c'))
+        with open(os.path.join(self.tmp, '-c', 's3.jsonl'), 'w') as fh:
+            fh.write(call(now, 'claude-opus-5-5', 'm9', inp=2_000_000) + '\n')
+        self.assertIn('window 5 h: $6.0, weight 6.0M', self.run_window().stdout)
 
 
 RETRO = os.path.join(HERE, '..', 'scripts', 'retro.py')

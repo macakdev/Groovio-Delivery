@@ -33,6 +33,7 @@ Not for reading what changed in the doc: that is [`doc-pull`](doc-pull.md). Not 
 | From | Into the doc |
 |---|---|
 | An archived change | Tracker row `archived` with its commit and date (a row is added when missing) |
+| `## Cost` in the archived change's `design.md` | The Tracker's `Actual` cell, `$<usd> (<±n %>)` from its `actual:` and `variance:` lines, with the category when there is one (`$4.10 (+37 %, rework)`). Only when the Tracker has the `Actual` column; a Tracker without it gets nothing. |
 | Criteria ending with the change-id | Ticked in Requirements; a requirement with every criterion ticked becomes `done`. A requirement the change added gets a new `R-NNN`, and "check its wording" goes into the `review` row. |
 | `## Agent decisions` in the change's `design.md` that affect product behaviour, data formats or architecture | New AD rows `proposed` with a short rationale. Never `accepted`: that is your call. |
 | An Architecture section the change made untrue | A note in the `review` row; the prose itself is never rewritten |

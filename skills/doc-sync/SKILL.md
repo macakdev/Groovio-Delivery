@@ -76,13 +76,13 @@ What Claude does on its own because of the SessionStart context:
 
 ## Capturing features — plan now, ship later
 
-Works the same from chat and from the CLI (nothing changes in the code). Triggered by "I want a feature …", "add to the plan …", "note an idea …", "plan …" (Slovak: „chcem funkciu …“, „pridaj do plánu …“, „zapíš nápad …“, „naplánuj …“), one feature or a list.
+A whole new product from an idea is not captured feature by feature: that is `/genesis` (discovery, architecture, design and a planned Tracker in one run). Capturing works the same from chat and from the CLI (nothing changes in the code). Triggered by "I want a feature …", "add to the plan …", "note an idea …", "plan …" (Slovak: „chcem funkciu …“, „pridaj do plánu …“, „zapíš nápad …“, „naplánuj …“), one feature or a list.
 
 1. **Shape it.** A feature that cannot be stated as one requirement with checkable criteria gets at most one question; otherwise decide and note the assumption. A change of an existing requirement updates that R instead of adding one.
 2. **Write it, one feature at a time:**
    - Requirements: a new `R-NNN` (next free number), Status `approved`, priority from the user's words (P1 when unstated), one sentence and 2–5 acceptance criteria that map 1:1 to OpenSpec scenarios.
-   - Delivery › Briefs: the brief under the proposed change-id, in the shape `project-docs` gives: Scope, Out of scope, Done when (from the criteria), **Verification** (the level V1–V4 that proves it, and for V3/V4 whether the user agreed to verify after archive), the AD rows and boards it touches. A change is "Ready" only with a brief.
-   - Delivery › Tracker: a row with the change-id, Status `proposed`, R, Depends on if it obviously builds on another change, Boards.
+   - Delivery › Briefs: the brief under the proposed change-id, in the shape `project-docs` gives: Scope, Out of scope, Done when (from the criteria), **Verification** (the level V1–V4 that proves it, and for V3/V4 whether the user agreed to verify after archive), the AD rows and boards it touches, and **Size** (S ≤ 2 days, M ≤ 1 week, L more, of AI-first work; the tag `spike`, `protocol`, `format`, `journal` or `performance` only when it is one: the tag is what puts a change on the heavy model). A change is "Ready" only with a brief.
+   - Delivery › Tracker: a row with the change-id, Status `proposed`, R, Depends on if it obviously builds on another change, Boards; with a `Forecast` column, its cell from `python3 -I "<plugin>/scripts/forecast.py" estimate <change-id>` (`<size> · <model> · $<usd>`).
    - Map › Inbox: a row Kind `change`, `new`, linking R and change-id.
    - A decision the user states → AD `accepted`; one Claude had to assume → AD `proposed`, **and** an Inbox row Kind `decision` naming the change-id it blocks when building on the wrong assumption would be expensive to undo.
    - UI without a board → Boards names the board to draw; `/route` shows "Waiting on design" and `/design` draws it (or the user ships `no board`).
