@@ -2,6 +2,15 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.1.1 — 2026-12-17
+
+**`/genesis`: the product doc and the architecture decisions come before the plan and the code.** Until now genesis wrote the doc only in its last steps, after the skeleton, the plan and the forecast. During the whole run Product, Requirements, Architecture and Decisions were empty tabs with `Nothing yet.`, the decisions lived only in `draft.md` in the run folder outside git, and nothing closed the architect's `proposed` decisions before the planner cut the phase on them.
+
+- **New order:** intake → discovery → synthesis → critic → checkpoint → **the doc: the definition** (Product, Requirements, Architecture, Decisions, Design, Roadmap, Protocol, Discovery, Map; commit `doc: genesis <date> (definition)`) → **the architecture gate** → skeleton and a green `ship.ci` → planner → plan check and forecast → **the doc: delivery** (Tracker, Briefs, change-ids, Inbox, Journal) → readiness. `--resume` continues at 6, 7, 8 or 11.
+- **`genesis.py gate`** (new): every AD is `accepted`, `rejected` or `proposed` with an open Inbox `decision` row that names it; a `proposed` AD that blocks the stack, the skeleton, the data format or the way of testing is an error, so neither the skeleton nor the plan starts on it. A spike may decide a non-structural AD; it is then a change the dependent changes wait for. Prints `AD | state | blocks | Inbox`. The new `definition.json` in the run folder holds each AD's `blocks`; the architect now names them.
+- **The planner reads the doc, not the draft:** `genesis.py read-doc` gives it Requirements, Decisions and Screens as the doc holds them. `check-plan` now holds the plan to the doc: the same requirement ids, priorities and criteria, the same decision ids and states, the same boards; no change on a `rejected` AD, and none on a `proposed` one unless it depends on the spike that decides it. What the planner finds wrong in the criteria goes into `doc_issues` and is settled in one edit of the doc.
+- **Decisions › Status `rejected`** (new value, every locale), so a decision the user turns down stays in the register instead of disappearing.
+
 ## 1.1.0 — 2026-12-11
 
 **Know the cost before, see it after, and settle a wave's questions before it runs.** So far a change's cost appeared only in `usage.py` after the fact, and only for the workers of a wave. An inline `/ship-change` and the reviewer were never counted. Nothing forecast what a wave would cost, and the questions a wave would stop on came one at a time, often hours into the run. A new product also had no path from an idea to a planned Tracker: `business-analyst` works only on a product that exists.

@@ -9,7 +9,7 @@
 A [Claude Code](https://claude.com/claude-code) plugin that turns a living product doc into shipped, reviewed and merged changes.<br>
 It builds one change at a time or a whole wave of them in parallel git worktrees, and your laptop stays usable while it does.
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.1-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs)
 [![Built on OpenSpec](https://img.shields.io/badge/built%20on-OpenSpec-6b5bd2)](https://github.com/Fission-AI/OpenSpec)
@@ -91,7 +91,7 @@ It then detects your stack (Make, npm/pnpm/yarn/bun, Go, Cargo, pytest, Xcode, G
 > /groovio-delivery:ship-wave --parallel 3    ← every ready change, three at a time
 ```
 
-**Starting a new product?** `/groovio-delivery:genesis` takes it from an idea to a planned first phase: it researches, sets up the project and the skeleton, writes the doc, and forecasts the cost of building it.
+**Starting a new product?** `/groovio-delivery:genesis` takes it from an idea to a planned first phase: it researches, writes the doc and closes the architecture decisions before anything is planned or built, then makes the skeleton, plans the phase from the doc and forecasts the cost of building it.
 
 **Requirements:** Claude Code, `git`, `python3` (standard library only), `bash`, `jq` and the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) 2.0 or newer. Tested on macOS; Linux is untested and contributions are welcome. For a Claude Doc you also need the Claude Docs connector.
 
@@ -126,7 +126,7 @@ Every lane is a skill. Type its name, or just say what you want: "what's next?" 
 | Lane | What it does |
 |---|---|
 | `/groovio-delivery:init` | Sets up a project: language, doc backend, stack detection, `ship:` block, doc skeleton, heavy-command gate. |
-| `/groovio-delivery:genesis [--no-market] [--from <file>]` | A new product from an idea to a first phase ready to build: four researchers in parallel (market, scope, architecture, design), a fresh critic, one checkpoint with you, the skeleton and its check, a planner that cuts the phase into changes with briefs, a forecast, then `readiness`. |
+| `/groovio-delivery:genesis [--no-market] [--from <file>]` | A new product from an idea to a first phase ready to build: four researchers in parallel (market, scope, architecture, design), a fresh critic, one checkpoint with you, the doc and its decisions committed, an architecture gate, the skeleton and its check, a planner that cuts the phase from the doc into changes with briefs, a forecast, then `readiness`. |
 | `/groovio-delivery:route [--parallel N] [<id>]` | Read-only: what is ready, what waits on a decision, a brief, a design or a dependency; the critical path; a parallel wave; Inbox drift. |
 | `/groovio-delivery:readiness [<id> …]` | Before a wave: every gap a worker would stop on (briefs, sizes, decisions, boards, likely gates), settled with you in one sitting and written into the briefs as pre-answers, plus what the wave will cost. |
 | `/groovio-delivery:ship-change <id \| R-NNN \| IN-NNN \| next \| all \| text>` | One change from nothing to merged, inline: preflight, propose from the brief, self-check, apply, verify, evidence and review, archive, local fast-forward. Never pushes. |
@@ -254,7 +254,7 @@ ship:
   forecast:
     variance: 30                   # %, either way: beyond it a change's ## Cost names a category and a reason
   claude_md_budget: 12000          # bytes; CLAUDE.md never grows past it
-  plugin: 1.1.0                    # written by init and /upgrade
+  plugin: 1.1.1                    # written by init and /upgrade
 ```
 
 `CLAUDE.md` holds the doc link (`Product doc:` with a folder or a URL, and optionally `Design canvas:`). `.gitignore` gets `.claude/.doc-push-pending`, `.claude/worktrees/` and `.claude/ship/`. The router's mirror lives inside the git directory and never needs ignoring.

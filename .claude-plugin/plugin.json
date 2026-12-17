@@ -1,6 +1,6 @@
 {
   "name": "groovio-delivery",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "From spec to merged code, in parallel, on your own machine: /genesis takes a new product from an idea to a planned first phase; /init sets a project up in any language with a product doc as a Markdown folder or a Claude Doc; /route shows what is ready; /readiness settles every question of a wave up front and forecasts its cost; every change has a forecast before and its actual cost after; /ship-change ships one OpenSpec change end to end (evidence and an independent review before archive); /ship-wave ships ready changes side by side in worktrees with one integrator, check slots keeping the machine usable; /fix, /design, /decide, /verify, /release, /business-analyst and /delivery-retro cover the rest; hooks keep the doc in sync.",
   "author": {
     "name": "Juraj Macák"

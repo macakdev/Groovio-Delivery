@@ -968,7 +968,68 @@ class Genesis(unittest.TestCase):
     def g(self, *args):
         return run('genesis.py', *args, '--repo', self.repo, env=dict(os.environ, HOME=self.tmp.name))
 
+    def definition(self, **decision):
+        """PLAN without changes, as the main thread writes it in step 6, each decision with `blocks`."""
+        d = {k: json.loads(json.dumps(PLAN[k])) for k in ('requirements', 'decisions', 'screens')}
+        for r in d['requirements']:
+            r['criteria'] = [c if isinstance(c, str) else c['text'] for c in r['criteria']]
+        d['decisions'][0]['blocks'] = ['data']
+        d['decisions'][0].update(decision)
+        path = os.path.join(self.tmp.name, 'definition.json')
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(d, f)
+        return path
+
+    def write_definition(self, definition):
+        for tab in ('requirements', 'decisions', 'screens'):
+            rc, out, err = self.g('render', definition, '--tab', tab, '--write')
+            self.assertEqual(rc, 0, out + err)
+
+    def test_read_doc_gives_back_the_definition(self):
+        self.write_definition(self.definition())
+        rc, out, err = self.g('read-doc')
+        self.assertEqual(rc, 0, err)
+        doc = json.loads(out)
+        self.assertEqual([(r['id'], r['priority'], r['criteria']) for r in doc['requirements']],
+                         [('R-001', 'P0', ['The list shows every note', 'The newest note is first']),
+                          ('R-002', 'P1', ['A note made on one device appears on the other',
+                                           'A conflict keeps both versions'])])
+        self.assertEqual(doc['requirements'][0]['sentence'], 'The user sees their notes.')
+        self.assertEqual(doc['decisions'], [{'id': 'AD-01', 'title': 'Local store', 'decision': 'SQLite on the device',
+                                             'state': 'accepted', 'why': 'Offline first.', 'against_spec': '–'}])
+        self.assertEqual(doc['screens'], [{'board': 'List.Main', 'r': ['R-001'], 'route': '/', 'note': ''}])
+        self.assertTrue(doc['files']['architecture'].endswith('03-Architecture.md'))
+
+    def test_gate(self):
+        definition = self.definition(state='proposed')
+        self.write_definition(definition)
+        rc, out, _ = self.g('gate', definition)
+        self.assertEqual(rc, 1)
+        self.assertIn('| AD-01 | proposed | data | – |', out)
+        self.assertIn('error: AD-01 (data) is proposed: accept or reject it before the skeleton and the plan', out)
+        # not structural: an open Inbox decision row is its owner
+        definition = self.definition(state='proposed', blocks=['R-002', 'spike-sync-merge'])
+        self.assertIn('no open Inbox decision row names it', self.g('gate', definition)[1])
+        self.assertEqual(self.g('gate', definition, '--dry-run')[0], 0)
+        rc, _, err = run('doc-ops.py', 'row', 'map', 'id', 'id=IN-001', 'date=2026-12-17', 'kind=decision',
+                         'text=AD-01: conflict policy, blocks R-002 until spike-sync-merge', 'refs=AD-01', 'state=new',
+                         'change_id=–', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        rc, out, _ = self.g('gate', definition)
+        self.assertEqual(rc, 0, out)
+        self.assertIn('| AD-01 | proposed | R-002, spike-sync-merge | IN-001 |', out)
+        # accepted passes; a decision the definition does not know fails
+        self.write_definition(self.definition())
+        self.assertEqual(self.g('gate', self.definition())[0], 0)
+        with open(definition, 'w', encoding='utf-8') as f:
+            json.dump({'decisions': []}, f)
+        self.assertIn('AD-01 is in the doc but not in the definition', self.g('gate', definition)[1])
+
     def test_check_plan(self):
+        rc, out, _ = self.g('check-plan', self.plan)                    # the doc is still the empty skeleton
+        self.assertEqual(rc, 1)
+        self.assertIn('error: R-001 is in the plan but not in the doc', out)
+        self.write_definition(self.definition())
         rc, out, err = self.g('check-plan', self.plan)
         self.assertEqual(rc, 0, out + err)
         self.assertIn('warning: add-sync is L', out)
@@ -985,8 +1046,41 @@ class Genesis(unittest.TestCase):
         errors = json.loads(out)['errors']
         for e in ('dependency cycle: add-list → add-sync → add-list', 'add-sync: the brief has no out_of_scope',
                   'add-sync: size "XL" is not S, M or L', 'add-sync names board Sync.Status, which is not in screens',
-                  'R-003 is P0 and no change delivers it', 'R-003: the criterion "a" has no change'):
+                  'R-003 is P0 and no change delivers it', 'R-003: the criterion "a" has no change',
+                  'R-003 is in the plan but not in the doc: the doc is the source of requirements'):
             self.assertIn(e, errors)
+
+    def test_check_plan_against_the_doc(self):
+        self.write_definition(self.definition())
+        bad = json.loads(json.dumps(PLAN))
+        bad['requirements'][0]['criteria'][1] = 'The oldest note is first'
+        bad['requirements'][1]['priority'] = 'P0'
+        bad['decisions'][0]['state'] = 'proposed'
+        bad['doc_issues'] = [{'id': 'R-001', 'problem': 'the order is not checkable'}]
+        self.save(bad)
+        rc, out, _ = self.g('check-plan', self.plan)
+        self.assertEqual(rc, 1)
+        for e in ('error: R-001: the criteria differ from the doc', 'error: R-002 is P1 in the doc and P0 in the plan',
+                  'error: AD-01 is accepted in the doc and proposed in the plan',
+                  'warning: doc issue R-001: the order is not checkable'):
+            self.assertIn(e, out)
+        # a change on a proposed decision must wait for the spike that decides it
+        self.write_definition(self.definition(state='proposed'))
+        plan = json.loads(json.dumps(PLAN))
+        plan['decisions'][0]['state'] = 'proposed'
+        self.save(plan)
+        self.assertIn('error: add-list stands on AD-01, which is proposed: depend on the spike that decides it',
+                      self.g('check-plan', self.plan)[1])
+        plan['changes'].insert(0, {'id': 'spike-store', 'capability': 'store', 'r': ['R-001'], 'depends_on': [],
+                                   'size': 'S', 'tag': 'spike', 'boards': [],
+                                   'brief': {'scope': 's', 'out_of_scope': 'o', 'done_when': 'd', 'verification': 'V1',
+                                             'ad': ['AD-01']}})
+        plan['changes'][1]['depends_on'] = ['spike-store']
+        self.save(plan)
+        out = self.g('check-plan', self.plan)[1]
+        self.assertNotIn('stands on', out)
+        # a dry run checks against the definition, not the doc
+        self.assertEqual(self.g('check-plan', self.plan, '--definition', self.definition(state='proposed'))[1], out)
 
     def test_render_and_write_then_the_scripts_read_it(self):
         out = self.g('render', self.plan, '--tab', 'requirements')[1]

@@ -130,7 +130,7 @@ Say it, in chat or in the CLI: "I want a feature …", "add to the plan …". [`
 
 No OpenSpec proposal yet: it is written from the brief when the change is shipped. With a Markdown doc these writes are committed on the base branch. "Someday" ideas go only to Roadmap.
 
-A whole new product is not captured feature by feature. [`genesis`](skills/genesis.md) fills the doc in one run: Product, Requirements, Architecture and Decisions, Design › Principles and Screens, Roadmap, Product › Discovery, and a Tracker with a brief and a forecast for every change of the first phase.
+A whole new product is not captured feature by feature. [`genesis`](skills/genesis.md) fills the doc in one run, in two parts: first the definition (Product, Requirements, Architecture and Decisions, Design › Principles and Screens, Roadmap, Protocol, Product › Discovery), before anything is planned or built; then, after its architecture gate, the skeleton and the plan, a Tracker with a brief and a forecast for every change of the first phase.
 
 ## The sync state
 

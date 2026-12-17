@@ -39,7 +39,7 @@
 | `groovio/tracker.json` | [`mirror.py`](scripts/mirror.md) | The router's mirror: every Tracker row as keys, priorities, drawn boards, open Inbox rows. A cache, rebuilt when stale. |
 | `groovio/doc/` | The [snapshot hook](hooks.md#the-snapshot-hook), `doc-snapshot.py mark` | Claude Doc: each exported tab as `<tab id>.md` with its `.meta.json`, and `tables.json` (table ids for writes). Both backends: `seen/`, the tabs as of the last pull. |
 | `groovio/ba/<date>/` | [`business-analyst`](skills/business-analyst.md) | One analysis run: `draft.md`, `evidence.md`, `critique.md`, data you supplied, pulled reviews |
-| `groovio/genesis/<date>/` | [`genesis`](skills/genesis.md) | One genesis run: `intake.md`, `state.json`, the researchers' `market.md`, `scope.md`, `architecture.md`, `design.md`, `draft.md`, `critique.md`, `plan.json`, `forecast.json`, your input files |
+| `groovio/genesis/<date>/` | [`genesis`](skills/genesis.md) | One genesis run: `intake.md`, `state.json`, the researchers' `market.md`, `scope.md`, `architecture.md`, `design.md`, `draft.md`, `critique.md`, `definition.json` (what the doc got after the checkpoint, each decision with what it blocks), `doc.json` (the doc as the planner reads it), `plan.json`, `forecast.json`, your input files |
 | `groovio/readiness/<date>/` | [`readiness`](skills/readiness.md) | One readiness run: `packs/<id>/brief.md` for the auditors, their `audit-<n>.json` |
 | `groovio/readiness.json` | [`readiness.py`](scripts/readiness.md) `record` | The wave's answers (focus, the 5-hour cap) with a fingerprint of its briefs; read by `readiness.py check` before a wave |
 | `groovio-ship.lock`, `groovio-ship.slot*` | [`ship-lock.sh`](scripts/ship-lock.md) | The exclusive lock and the check slots |

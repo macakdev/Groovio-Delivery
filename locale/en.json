@@ -118,7 +118,8 @@
     "decision_state": {
       "proposed": "proposed",
       "accepted": "accepted",
-      "superseded": "superseded"
+      "superseded": "superseded",
+      "rejected": "rejected"
     },
     "authority": {
       "canonical": "canonical",

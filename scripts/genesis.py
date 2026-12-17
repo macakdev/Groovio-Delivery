@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""The deterministic half of /genesis: check the planner's plan.json, render it as doc tabs.
+"""The deterministic half of /genesis: render the definition and the plan as doc tabs, read them back,
+gate the architecture decisions, check the planner's plan against the doc.
 
-    genesis.py check-plan <plan.json> [--repo DIR] [--json]
-    genesis.py render <plan.json> --tab requirements|decisions|screens|tracker|briefs
+    genesis.py render <definition.json | plan.json> --tab requirements|decisions|screens|tracker|briefs
                       [--forecast <estimate.json>] [--write] [--repo DIR]
+    genesis.py read-doc [--out FILE] [--repo DIR]
+    genesis.py gate <definition.json> [--dry-run] [--json] [--repo DIR]
+    genesis.py check-plan <plan.json> [--definition FILE] [--repo DIR] [--json]
+
+definition.json (written by the main thread from the accepted draft, step 6): plan.json without `changes`,
+each decision with `blocks`: what it holds back, a list of `stack`, `skeleton`, `data`, `testing` (these
+four decide how the phase is cut into changes, so they are structural), requirement ids, or the `spike-…`
+change that will decide it; `[]` for nothing.
 
 plan.json (written by the genesis-planner agent; keys English, values in the project's language):
 
@@ -18,13 +26,29 @@ plan.json (written by the genesis-planner agent; keys English, values in the pro
                                  "verification": "V1 … V4 …", "ad": ["AD-01"]}}]}
 
 A criterion may leave out `changes`: it then belongs to every change that lists its requirement.
+plan.json may carry `doc_issues`: [{"id": "R-003", "problem": "…", "proposal": "…"}], what the planner found
+wrong in the doc; it never changes the doc's requirements itself.
+
+read-doc: Requirements (ids, titles, priorities, boards, sentences, criteria), Decisions (ids, states, titles,
+decisions, why) and Design › Screens as the doc holds them, in the definition's shape, plus `files` (the tab
+files of Product, Requirements, Architecture, Decisions, Design, Roadmap). The planner reads this, never the
+draft. A Claude Doc is read from the snapshot: export those tabs first.
+
+gate: the architecture gate. Every decision of the doc (with --dry-run: of the definition) is accepted,
+rejected or superseded, or proposed with an open Inbox `decision` row naming it; a proposed decision that
+blocks `stack`, `skeleton`, `data` or `testing` is an error (decide it before the skeleton and the plan);
+a decision of the doc missing from the definition, or one without `blocks`, is an error. Prints the table
+AD | state | blocks | Inbox row, the errors, then `verdict: pass | fail`.
 
 check-plan: change-ids are slugs and unique, requirement and decision ids well formed and unique;
 every change names known requirements, decisions and boards, a size S, M or L, a tag from spike,
 protocol, format, journal, performance or none, and a full brief (Scope, Out of scope, Done when,
 Verification V1–V4); dependencies are known (in the plan, or archived in the repo) and acyclic;
 every requirement has 2–5 criteria, every criterion a change, every P0 requirement a change, every
-change 2–5 criteria. Prints `error:` and `warning:` lines (or JSON), then `verdict: pass | fail`.
+change 2–5 criteria. Against the doc (with --definition: that file, for a dry run): the same
+requirement ids, priorities and criteria (the doc is the source), the same decision ids and states, the
+same boards; a change citing a rejected decision, or a proposed one without depending on a spike that
+decides it, is an error. Prints `error:` and `warning:` lines (or JSON), then `verdict: pass | fail`.
 
 render: one tab's content after its header, under the labels of the project's language (`ship.lang`):
 Requirements (overview table, then the P0/P1/P2 sections with criteria ending in their change-ids),
@@ -34,7 +58,7 @@ column, the optional Model, Forecast and Actual included, Wave = dependency leve
 included). `--write` (Markdown doc only): replaces that part of the tab's file (the whole body after
 the header, for Design only the Screens section); a Claude Doc: print, and the main thread sends it.
 
-Exit: 0; 1 check-plan failed; 2 a plan, tab or file that cannot be read. Standard library only.
+Exit: 0; 1 check-plan or gate failed; 2 a plan, tab, doc or file that cannot be read. Standard library only.
 """
 import argparse
 import json
@@ -48,6 +72,9 @@ import groovio_lib as lib  # noqa: E402
 SLUG = re.compile(r'[a-z0-9]+(?:-[a-z0-9]+)+')
 TAGS = ('', 'spike', 'protocol', 'format', 'journal', 'performance')
 BRIEF = ('scope', 'out_of_scope', 'done_when', 'verification')
+STRUCTURAL = ('stack', 'skeleton', 'data', 'testing')
+CLOSED_INBOX = {'done', 'rejected'}  # closed Inbox states, as mirror.py reads them
+DOC_FILES = ('product', 'requirements', 'architecture', 'decisions', 'design', 'roadmap')
 
 
 def load(path):
@@ -153,6 +180,221 @@ def check(plan, repo):
         state[i] = 2
     for i in deps:
         visit(i, [])
+    return err, warn
+
+
+# ---- the doc as the source: read-doc, gate, check-plan against it ----------------------------------
+
+CRIT = re.compile(r'^\s*[-*]\s+(?:\[[ xX]\]\s+)?(.*?)\s*$')
+OWNERS = re.compile(r'\s+[—–-]\s+(?:[a-z0-9]+(?:-[a-z0-9]+)+(?:\s*,\s*[a-z0-9]+(?:-[a-z0-9]+)+)*|–|-)\s*$')
+
+
+def norm(text):
+    """A criterion as plain text: no checkbox, no trailing change-ids, whitespace collapsed."""
+    return re.sub(r'\s+', ' ', OWNERS.sub('', lib.clean(text or ''))).strip()
+
+
+def crit_text(c):
+    return c if isinstance(c, str) else (c or {}).get('text', '')
+
+
+def state_key(v, label):
+    """A decision state label as its key; `superseded → AD-05` is superseded."""
+    k = v.key('decision_state', label)
+    if k:
+        return k
+    low = lib.clean(label).lower()
+    for k in ('superseded', 'rejected', 'accepted', 'proposed'):
+        if any(low.startswith(f.lower()) for f in v.forms('values.decision_state', k)):
+            return k
+    return low or 'proposed'
+
+
+def none_or(v, text, *extra):
+    t = lib.clean(text)
+    return '' if t in lib.NONE or t.lower() in [e.lower() for e in extra] else t
+
+
+def read_doc(repo, v, tabs=None):
+    """Requirements, Decisions and Design › Screens as the doc holds them, in the definition's shape."""
+    if not lib.claude_md_links(repo).get('doc'):
+        raise FileNotFoundError('CLAUDE.md has no Product doc: line')
+    tabs = tabs if tabs is not None else lib.snapshot_tabs(repo)
+    md = {k: lib.read_tab_key(repo, v, k, tabs) for k in ('requirements', 'decisions', 'design')}
+    if md['requirements'] is None or md['decisions'] is None:
+        raise FileNotFoundError(f'the doc has no {v.tab("requirements")} or {v.tab("decisions")} tab '
+                                '(a Claude Doc: export them first)')
+    c_ = v.col
+    no_board = v.forms('terms', 'no_board')
+    reqs = {}
+    over = lib.find_table(md['requirements'], c_('id'), c_('priority'))
+    for row in (over or {}).get('rows', []):
+        rid = lib.cell(over, row, c_('id'))
+        if re.fullmatch(r'R-\d+', rid):
+            reqs[rid] = {'id': rid, 'title': lib.cell(over, row, c_('requirement')),
+                         'priority': lib.cell(over, row, c_('priority')).upper(), 'sentence': '',
+                         'board': none_or(v, lib.cell(over, row, c_('board')), *no_board), 'criteria': []}
+    lines = md['requirements'].split('\n')
+    prio = ''
+    for level, title, start, end in lib.sections(md['requirements']):
+        title = lib.clean(title)
+        if level == 2:
+            prio = title.upper() if re.fullmatch(r'P[0-2]', title.upper()) else ''
+        m = re.match(r'(R-\d+)\b\s*(.*)$', title)
+        if level < 3 or not m:
+            continue
+        r = reqs.setdefault(m.group(1), {'id': m.group(1), 'title': m.group(2), 'priority': prio, 'sentence': '',
+                                         'board': '', 'criteria': []})
+        r['title'] = r['title'] or m.group(2)
+        r['priority'] = r['priority'] or prio
+        sentence = []
+        for line in lines[start + 1:end]:
+            c = CRIT.match(line)
+            if c:
+                r['criteria'].append(norm(c.group(1)))
+            elif line.strip() and not r['criteria']:
+                sentence.append(line.strip())
+        r['sentence'] = ' '.join(sentence)
+    decs = {}
+    dt = lib.find_table(md['decisions'], c_('id'), c_('state'))
+    for row in (dt or {}).get('rows', []):
+        ad = lib.cell(dt, row, c_('id'))
+        if re.fullmatch(r'AD-\d+', ad):
+            decs[ad] = {'id': ad, 'title': '', 'decision': lib.cell(dt, row, c_('decision')),
+                        'state': state_key(v, lib.cell(dt, row, c_('state'))), 'why': '', 'against_spec': ''}
+    alt = lambda k: '|'.join(re.escape(f) for f in v.forms('header', k))
+    for level, title, start, end in lib.sections(md['decisions']):
+        m = re.match(r'(AD-\d+)\b\s*(.*)$', lib.clean(title))
+        if level < 3 or not m or m.group(1) not in decs:
+            continue
+        d = decs[m.group(1)]
+        d['title'] = m.group(2)
+        body = ' '.join(x.strip() for x in md['decisions'].split('\n')[start + 1:end] if x.strip())
+        w = re.search(rf'\*\*(?:{alt("why")}):\*\*\s*(.*?)\s*(?:\*\*(?:{alt("against_spec")}):\*\*\s*(.*))?$', body)
+        if w:
+            d['why'], d['against_spec'] = w.group(1), (w.group(2) or '').strip()
+    screens = []
+    st = lib.find_table(md['design'], c_('board'), c_('r')) if md['design'] else None
+    for row in (st or {}).get('rows', []):
+        b = lib.cell(st, row, c_('board'))
+        if b and b not in lib.NONE:
+            screens.append({'board': b, 'r': lib.ids_in(lib.cell(st, row, c_('r')), r'R-\d+'),
+                            'route': none_or(v, lib.cell(st, row, c_('route'))),
+                            'note': none_or(v, lib.cell(st, row, c_('note')), *v.forms('terms', 'not_drawn'))})
+    files = {k: e['path'] for k in DOC_FILES for e in [lib.tab_entry(v, k, tabs)] if e}
+    return {'requirements': list(reqs.values()), 'decisions': list(decs.values()), 'screens': screens, 'files': files}
+
+
+def inbox_decisions(repo, v, tabs=None):
+    """{AD id: [open Inbox `decision` rows that name it in Item or Refs]}."""
+    c_, t = v.col, None
+    for key in ('inbox', 'map'):
+        md = lib.read_tab_key(repo, v, key, tabs)
+        t = lib.find_table(md, c_('id'), c_('state'), c_('change_id')) if md else None
+        if t:
+            break
+    out = {}
+    for row in (t or {}).get('rows', []):
+        rid = lib.cell(t, row, c_('id'))
+        if not re.fullmatch(r'IN-\d+', rid) or v.key('inbox_state', lib.cell(t, row, c_('state'))) in CLOSED_INBOX:
+            continue
+        kind = lib.cell(t, row, c_('kind'))
+        if (v.key('inbox_kind', kind) or kind) != 'decision':
+            continue
+        for ad in lib.ids_in(lib.cell(t, row, c_('text')) + ' ' + lib.cell(t, row, c_('refs')), r'AD-\d+'):
+            out.setdefault(ad, []).append(rid)
+    return out
+
+
+def gate(definition, decisions, inbox, dry_run=False):
+    """The architecture gate: (errors, rows of AD | state | blocks | Inbox row)."""
+    err, rows = [], []
+    blocks = {d.get('id'): d.get('blocks') for d in definition.get('decisions', [])}
+    seen = set()
+    for d in decisions:
+        ad, state = d['id'], d.get('state') or 'proposed'
+        seen.add(ad)
+        b = blocks.get(ad)
+        if ad not in blocks:
+            err.append(f'{ad} is in the doc but not in the definition: add it there with its blocks')
+        elif not isinstance(b, list):
+            err.append(f'{ad} has no blocks list in the definition (what it holds back; [] for nothing)')
+            b = None
+        structural = [x for x in (b or []) if x in STRUCTURAL]
+        owners = inbox.get(ad, [])
+        if state in ('accepted', 'rejected', 'superseded'):
+            pass
+        elif structural:
+            err.append(f'{ad} ({", ".join(structural)}) is {state}: accept or reject it before the skeleton and '
+                       'the plan; a spike cannot keep it open')
+        elif not owners and not dry_run:
+            err.append(f'{ad} is {state} and no open Inbox decision row names it: accept or reject it, or add the '
+                       'row with what it blocks')
+        rows.append([ad, state, ', '.join(b) if b else '–', ', '.join(owners) or '–'])
+    for ad in blocks:
+        if ad not in seen:
+            err.append(f'{ad} is in the definition but not in the doc')
+    return err, rows
+
+
+def check_against(plan, ref):
+    """The plan against the doc (or the definition in a dry run): the doc is the source of requirements,
+    decisions and boards."""
+    err, warn = [], []
+    ref_r = {r['id']: r for r in ref.get('requirements', [])}
+    plan_r = {r.get('id'): r for r in plan['requirements']}
+    crit = criteria_of(plan)
+    for rid in plan_r:
+        if rid not in ref_r:
+            err.append(f'{rid} is in the plan but not in the doc: the doc is the source of requirements')
+    for rid, r in ref_r.items():
+        p = plan_r.get(rid)
+        if p is None:
+            err.append(f'{rid} is in the doc but not in the plan')
+            continue
+        if (p.get('priority') or '') != (r.get('priority') or ''):
+            err.append(f'{rid} is {r.get("priority") or "?"} in the doc and {p.get("priority") or "?"} in the plan')
+        if sorted(norm(crit_text(c)) for c in r.get('criteria', [])) != sorted(norm(t) for i, t, _ in crit if i == rid):
+            err.append(f'{rid}: the criteria differ from the doc (copy them as the doc has them; a problem with '
+                       'them goes into doc_issues)')
+    ref_d = {d['id']: d for d in ref.get('decisions', [])}
+    plan_d = {d.get('id'): d for d in plan['decisions']}
+    for ad in plan_d:
+        if ad not in ref_d:
+            err.append(f'{ad} is in the plan but not in the doc')
+    for ad, d in ref_d.items():
+        p = plan_d.get(ad)
+        if p is None:
+            err.append(f'{ad} is in the doc but not in the plan')
+        elif (p.get('state') or 'proposed') != (d.get('state') or 'proposed'):
+            err.append(f'{ad} is {d.get("state") or "proposed"} in the doc and {p.get("state") or "proposed"} in the plan')
+    ref_b = {s.get('board') for s in ref.get('screens', [])}
+    plan_b = {s.get('board') for s in plan['screens']}
+    for b in sorted(plan_b - ref_b):
+        err.append(f'board {b} is in the plan but not in the doc\'s screens')
+    for b in sorted(ref_b - plan_b):
+        err.append(f'board {b} is in the doc\'s screens but not in the plan')
+    deps = {c['id']: list(c.get('depends_on', [])) for c in plan['changes'] if 'id' in c}
+    spikes = {c['id'] for c in plan['changes'] if c.get('tag') == 'spike' or str(c.get('id', '')).startswith('spike-')}
+
+    def upstream(i):
+        out, todo = set(), list(deps.get(i, []))
+        while todo:
+            d = todo.pop()
+            if d not in out:
+                out.add(d)
+                todo += deps.get(d, [])
+        return out
+    for c in plan['changes']:
+        cid = c.get('id', '?')
+        for ad in (c.get('brief') or {}).get('ad', []):
+            state = (ref_d.get(ad) or {}).get('state')
+            if state in ('rejected', 'superseded'):
+                err.append(f'{cid} stands on {ad}, which is {state}')
+            elif state not in (None, 'accepted') and cid not in spikes and not upstream(cid) & spikes:
+                err.append(f'{cid} stands on {ad}, which is {state}: depend on the spike that decides it, or decide it')
+    for i in plan.get('doc_issues') or []:
+        warn.append(f'doc issue {i.get("id", "?")}: {i.get("problem", "")} (one edit of the doc, then check again)')
     return err, warn
 
 
@@ -277,21 +519,73 @@ def write(repo, v, tab, body):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('command', choices=('check-plan', 'render'))
-    ap.add_argument('plan')
+    ap.add_argument('command', choices=('check-plan', 'render', 'read-doc', 'gate'))
+    ap.add_argument('plan', nargs='?')
     ap.add_argument('--repo', default=os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
     ap.add_argument('--tab', choices=tuple(TAB_KEY))
     ap.add_argument('--forecast')
+    ap.add_argument('--definition')
+    ap.add_argument('--out')
+    ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args(argv)
+    v = lib.vocab(a.repo)
+    if a.command == 'read-doc':
+        try:
+            doc = read_doc(a.repo, v)
+        except FileNotFoundError as e:
+            print(f'genesis: {e}', file=sys.stderr)
+            return 2
+        text = json.dumps(doc, ensure_ascii=False, indent=1) + '\n'
+        if a.out:
+            with open(a.out, 'w', encoding='utf-8') as f:
+                f.write(text)
+            print(f'written: {a.out} ({len(doc["requirements"])} requirements, {len(doc["decisions"])} decisions, '
+                  f'{len(doc["screens"])} screens)')
+        else:
+            sys.stdout.write(text)
+        return 0
+    if not a.plan:
+        print(f'genesis: {a.command} needs a file', file=sys.stderr)
+        return 2
     try:
         plan = load(a.plan)
+        ref = load(a.definition) if a.definition else None
     except (OSError, ValueError) as e:
-        print(f'genesis: cannot read {a.plan}: {e}', file=sys.stderr)
+        print(f'genesis: cannot read {e.filename if isinstance(e, OSError) else a.plan}: {e}', file=sys.stderr)
         return 2
+    if a.command == 'gate':
+        try:
+            if a.dry_run:
+                decisions, inbox = plan['decisions'], {}
+            else:
+                tabs = lib.snapshot_tabs(a.repo)
+                decisions, inbox = read_doc(a.repo, v, tabs)['decisions'], inbox_decisions(a.repo, v, tabs)
+        except FileNotFoundError as e:
+            print(f'genesis: {e}', file=sys.stderr)
+            return 2
+        err, rows = gate(plan, decisions, inbox, a.dry_run)
+        if a.json:
+            print(json.dumps({'decisions': [dict(zip(('id', 'state', 'blocks', 'inbox'), r)) for r in rows],
+                              'errors': err, 'verdict': 'fail' if err else 'pass'}, ensure_ascii=False))
+        else:
+            print(table(['AD', 'state', 'blocks', 'Inbox'], rows) if rows else 'no decisions')
+            for e in err:
+                print('error: ' + e)
+            print(f'verdict: {"fail" if err else "pass"} ({len(rows)} decisions'
+                  f'{", from the definition (dry run)" if a.dry_run else ""})')
+        return 1 if err else 0
     if a.command == 'check-plan':
+        if ref is None:
+            try:
+                ref = read_doc(a.repo, v)
+            except FileNotFoundError as e:
+                print(f'genesis: {e} (a dry run: --definition <run>/definition.json)', file=sys.stderr)
+                return 2
         err, warn = check(plan, a.repo)
+        e2, w2 = check_against(plan, ref)
+        err, warn = err + e2, warn + w2
         if a.json:
             print(json.dumps({'errors': err, 'warnings': warn, 'verdict': 'fail' if err else 'pass'}, ensure_ascii=False))
         else:
@@ -305,7 +599,6 @@ def main(argv):
     if not a.tab:
         print('genesis: render needs --tab', file=sys.stderr)
         return 2
-    v = lib.vocab(a.repo)
     forecast = None
     if a.forecast:
         with open(a.forecast, encoding='utf-8') as f:

@@ -25,7 +25,7 @@ Python scripts run as `python3 -I <plugin root>/scripts/<name>.py`. `-I` keeps t
 | [`project-check.py`](project-check.md) | Is the project up to date with the plugin? |
 | [`init.py`](init.md) | Detects the stack and writes the setup for `/init` |
 | [`readiness.py`](readiness.md) | What a wave would stop on, change by change; the wave's answers kept for `/ship-wave` |
-| [`genesis.py`](genesis.md) | Checks a genesis plan and renders it as doc tabs |
+| [`genesis.py`](genesis.md) | Renders a genesis definition and plan as doc tabs, gates the architecture decisions, checks the plan against the doc |
 
 ## The shared machine
 

@@ -23,7 +23,7 @@ It reads only: it never installs, generates or builds anything. Library facts (v
 1. **Constraints first.** Platforms, required or excluded technology, offline or online, personal data, the user's existing stacks and templates. A skill the session lists for starting a new project of this kind counts as a template.
 2. **Two or three stacks**, each with what it is, why it fits, what it costs to carry (dependencies, platform risk, build time), how testable it is headless (unit tests, UI tests, screenshots without a person), and what the user already knows of it. One recommendation, and what would change it.
 3. **The first phase's architecture.** Layers or modules, the data model and where it lives, the main flows, integrations (each external service with what it needs: an account, a key, a sandbox), and how a change touches it so changes can be built side by side.
-4. **Candidate decisions** as `AD? <title> — decision — why — the alternative not taken`, `accepted` when the intake settles it, else `proposed`. Prices, accounts and legal terms are never decided here: they are questions for the user.
+4. **Candidate decisions** as `AD? <title> — decision — why — the alternative not taken — blocks`, `accepted` when the intake settles it, else `proposed`. **Blocks** is what waits on it: `stack`, `skeleton`, `data` or `testing` for a structural decision (the lane closes these at its architecture gate, before the skeleton and the plan), the requirements it holds back, or the spike that will decide it. A structural decision always comes with a recommendation you can accept now. Prices, accounts and legal terms are never decided here: they are questions for the user.
 5. **The skeleton.** Exactly how it is made (the template skill by name, or the generator command), whether it must create its own folder, and what it gives: the project layout, the full check (`ship.ci`: build and every test, green on the bare skeleton), a fast check (`ship.ci_task`), a screenshot or scenario run for visible changes (`ship.ui.run` and where its images go), the release command if there is one, and the heavy-command regex (`ship.heavy`: builds and full test runs, never lint or installs). Never a placeholder command: what the skeleton does not bring is named as a task for the first change.
 6. **Risks that need a spike.** An API nobody has tried, a performance target, a file format or protocol. Each becomes a `spike-…` change of its own, which the model router puts on `ship.models.heavy` ([Cost](../cost.md)).
 
@@ -42,7 +42,7 @@ It reads only: it never installs, generates or builds anything. Library facts (v
 ## Constraints
 ## Stacks — the options, the recommendation and what would change it
 ## Phase 1 architecture — modules, data, flows, integrations, how changes stay apart
-## Decisions — AD candidates
+## Decisions — AD candidates, each with what it blocks
 ## Skeleton and checks — how it is made; ship: keys (ci, ci_task, ui.run, ui.screenshots, heavy, release) with the exact commands
 ## Spikes and risks
 ## Sources

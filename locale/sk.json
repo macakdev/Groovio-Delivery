@@ -117,7 +117,8 @@
     "decision_state": {
       "proposed": "navrhnuté",
       "accepted": "prijaté",
-      "superseded": "nahradené"
+      "superseded": "nahradené",
+      "rejected": "zamietnuté"
     },
     "authority": {
       "canonical": "kanonický",
