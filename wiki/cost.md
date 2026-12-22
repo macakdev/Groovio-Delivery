@@ -7,7 +7,7 @@
 In a wave, the [`ship-worker`](agents/ship-worker.md) subagents are most of the spend. Two decisions keep them cheap:
 
 - **Two workers per change.** The first proposes and stops; a fresh one applies. The proposing context never grows into the build.
-- **The expensive model only where it pays.** The model router (below) gives workers `ship.models.default` (default `sonnet`) unless the change is a spike or its brief's Size line carries one of five tags. A new package or dependency does not qualify, and neither does "it feels big". Measured in 2026-11, an opus worker cost about 6.3M weight against 1.8M for a sonnet one, and the median opus change cost $17.88 against $3.43 for sonnet over the same weeks (partly because opus got the bigger changes).
+- **The expensive model only where it pays.** The model router (below) gives workers `ship.models.default` (default `sonnet`) unless the change is a spike or its brief's Size line carries one of five tags. A new package or dependency does not qualify, and neither does "it feels big". Measured in 2026-11, the median opus change cost $17.88 against $3.43 for sonnet over the same weeks (partly because opus got the bigger changes).
 
 The reviewer runs on `ship.models.review` when set, else the session's model. [`ba-critic`](agents/ba-critic.md) and [`genesis-critic`](agents/genesis-critic.md) always run on opus; the four genesis researchers and [`readiness-auditor`](agents/readiness-auditor.md) on sonnet.
 
@@ -34,7 +34,7 @@ Before a change is built, [`forecast.py`](scripts/forecast.md) `estimate` says w
 
 Where the price comes from:
 
-- **Priors**, until there is history. They come from measured changes: the 24 changes shipped by two sonnet workers after 2026-11-24 had p25 $1.58, median $2.51, p75 $3.79 and p90 $6.87.
+- **Priors**, until there is history. They come from measured changes: the 60 changes shipped by sonnet workers between 2026-11-24 and 2026-12-22 had p25 $1.41, median $2.38, p75 $3.43 and p90 $5.19.
 - **Calibration**, once there is. Every archived change keeps its real cost in a `## Cost` section (below). As soon as five archived changes share a bucket (size, model, mode, visible; the mode is `wave` for workers or `inline` for a `/ship-change` in the session's model, and the two never mix), the forecast takes that bucket's median and its p25–p75 as the range: first from this project, then pooled with every other project that has the plugin installed.
 
 The forecast appears in several places:
@@ -62,9 +62,9 @@ An example of the block, as it goes into the change's `design.md` and is archive
 ```
 ## Cost
 
-- forecast: M · sonnet · visible · $3.00 · 11.7M tok (priors)
-- actual: $4.10 · 15.2M tok · wave · sonnet×2 · workers 2 · reviewers 1 · calls 212 · end ctx 96k
-- variance: +37 % (over)
+- forecast: M · sonnet · visible · $2.88 · 8.1M tok (priors)
+- actual: $4.10 · 11.5M tok · wave · sonnet×2 · workers 2 · reviewers 1 · calls 212 · end ctx 96k
+- variance: +42 % (over)
 - category: rework
 - reason: the reviewer found the empty state missing, one fix round.
 ```
@@ -104,9 +104,9 @@ python3 -I scripts/usage.py --repo <project> --change add-export
 
 Read the numbers for what they are:
 
-- **usd** is the price the same work would have at API rates, as Claude Code itself computes it for a session, spread over the session's calls. It is not your bill, and on a subscription it is not what counts against your limits. A session that has no price yet (still running, or cut off) is priced at the median rate of the project's other sessions; 252 sessions measured had a median of $3.18 per million weight (p10 2.46, p90 4.00).
+- **usd** is the price the same work would have at API rates, as Claude Code itself computes it for a session, spread over the session's calls. It is not your bill, and on a subscription it is not what counts against your limits. A session that has no price yet (still running, or cut off) is priced at the median rate of the project's other sessions; 194 sessions measured cost 1.04 × the list price at the median (p10 1.00, p90 1.24).
 - **tok** is the raw token count. Most of it is cache reads, so it says little about price, but it is what a usage limit sees.
-- **weight** compares runs with each other (before and after a plugin change) in units of one opus input token; it is not money.
+- **weight** compares runs with each other (before and after a plugin change) in units of one input token of the current Opus, at list price ([the table](scripts/usage.md#what-it-counts)); it is not money.
 - In a wave, a change's cost is **its workers and its reviewers**. The integrator's main session, design, decisions and later fixes are in the daily totals but not in the change's row. An inline change is measured by the main session that built it.
 - It reads transcripts, so it knows only what Claude Code still keeps on disk.
 

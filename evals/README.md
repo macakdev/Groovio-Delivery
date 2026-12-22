@@ -3,9 +3,9 @@
 Run this suite when a new model comes out (or after changing a skill). It asks one question: with this model, does the plugin still behave as its skills say?
 
 ```sh
-evals/run.sh claude-opus-5-5                 # full suite, 3 runs per case
-RUNS=1 evals/run.sh claude-opus-5-5          # cheaper smoke run
-evals/run.sh claude-opus-5-5 --case 'fix-*'  # one family
+evals/run.sh claude-opus-5-6                 # full suite, 3 runs per case
+RUNS=1 evals/run.sh claude-opus-5-6          # cheaper smoke run
+evals/run.sh claude-opus-5-6 --case 'fix-*'  # one family
 ```
 
 Exit 0 means the framework holds. The HTML report and `aggregate-result.json` are in `evals/results/<date>-<model>/{env,guard,core}/`, and that directory is not committed. To compare two models, run the suite once per model and compare the `core` and `guard` scores per case. The judge model stays fixed (`JUDGE`, default `sonnet`), so a difference comes from the model under test.

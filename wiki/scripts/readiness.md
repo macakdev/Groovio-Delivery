@@ -34,11 +34,11 @@ Every change in state `proposed` (or the ones named), each with a status (its wo
 Then the wave: the router's parallel set, the hooks with `focus: true`, open `review` and `verify` rows against `ship.review_limit` (default 8), and the forecast totals from `forecast.py` (dollars, range, tokens, rounds, 5-hour windows, hours). `overBudget` when the total is over `ship.budget`.
 
 ```
-add-export: question · M · sonnet · visible · $3.00 · 11.7M tok (priors)
+add-export: question · M · sonnet · visible · $2.88 · 8.1M tok (priors)
   fix: the brief has no "Size" line
   question: AD-02 is only proposed, and the brief stands on it
   risk: visible (it names boards) and ship.ui.run is not set: no screenshots, the evidence step stops
-add-themes: blocked · M · sonnet · visible · $3.00 · 11.7M tok (priors)
+add-themes: blocked · M · sonnet · visible · $2.88 · 8.1M tok (priors)
   blocked: board Settings.Themes is not drawn (/design add-themes, or the user decides "no board")
 wave: add-export ∥ add-sync
 open review and verify rows: 1 of 8

@@ -75,7 +75,7 @@ Shortened, with made-up values:
  },
  "sessions": {
   "sessions": 9, "prompts": 120, "costUSD": 64.2, "agentHours": 7.5, "compactions": 2, "interrupts": 4,
-  "commands": {"/groovio-delivery:route": 5}, "models": {"claude-opus-5-5": 900},
+  "commands": {"/groovio-delivery:route": 5}, "models": {"claude-opus-5-6": 900},
   "docAndCanvasShareOfToolOutput": 0.08, "toolOutputShare": {"Bash": 0.52, "Read": 0.31},
   "guideCalls": 0, "refusals": {"Bash:other": 2}, "gates": {"G1": 1},
   "streamFailures": {"count": 0, "medianContext": null, "medianContextOverall": 84000, "list": []},

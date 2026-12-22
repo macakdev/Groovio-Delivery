@@ -1,0 +1,373 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>…</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: light-dark(#f4f4f1, #161715);
+  --card: light-dark(#ffffff, #1f201e);
+  --tile: light-dark(#fafaf8, #262825);
+  --ink: light-dark(#1b1c1a, #eceee9);
+  --soft: light-dark(#5e615b, #a3a79f);
+  --line: light-dark(#dcddd6, #383b36);
+  --pick: light-dark(#1d5fd1, #7fb0ff);
+  --pick-bg: light-dark(#eaf1fd, #1d2c45);
+  --on-pick: light-dark(#ffffff, #10203a);
+  --good: light-dark(#1f7a43, #7fcf9b);
+  --bad: light-dark(#b03a2e, #f0978c);
+  --hot: light-dark(#96550a, #eab464);
+}
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; padding-bottom: 7rem; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--pick); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.25rem; }
+header { padding: 2.25rem 0 1rem; display: flex; gap: 1rem 2rem; align-items: end; flex-wrap: wrap; }
+header > div { flex: 1 1 24rem; }
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; letter-spacing: -.01em; }
+.tools { flex: none !important; display: flex; flex-wrap: wrap; gap: .6rem; }
+header p { margin: .5rem 0 0; color: var(--soft); max-width: 65ch; }
+.plain { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .55rem .9rem; }
+.plain:hover { border-color: var(--pick); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; margin: 0 0 1rem; scroll-margin: 1rem 0 7rem; }
+.card.now { border-color: var(--soft); }
+.meta { display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: .85rem; color: var(--soft); align-items: baseline; }
+.meta b { color: var(--ink); font-weight: 600; }
+.meta .hot { color: var(--hot); font-weight: 600; }
+.meta .state { margin-left: auto; font-weight: 600; color: var(--good); }
+h2 { font-size: 1.2rem; line-height: 1.35; margin: .4rem 0 0; max-width: 62ch; text-wrap: pretty; }
+.context { margin: .4rem 0 0; color: var(--soft); max-width: 75ch; white-space: pre-line; }
+.ref { display: inline; padding: 0; border: 0; background: none; font-weight: inherit; color: var(--pick); text-align: left; text-decoration: underline dotted; text-underline-offset: .2em; }
+.ref:hover { text-decoration-style: solid; }
+.detail { position: absolute; margin: 0; width: min(34rem, calc(100vw - 2rem)); max-height: min(30rem, 75vh); overflow: auto; background: var(--card); color: var(--ink); border: 1px solid var(--soft); border-radius: 12px; padding: 1rem 1.25rem 1.25rem; box-shadow: 0 8px 30px rgb(0 0 0 / .22); overflow-wrap: anywhere; }
+.detail:focus { outline: none; }
+.detail header { padding: 0; display: flex; flex-wrap: nowrap; gap: 1rem; align-items: start; }
+.detail header > div { flex: 1; }
+.detail h3 { margin: 0; font-size: 1.05rem; line-height: 1.35; }
+.detail .id { font-size: .85rem; font-weight: 600; color: var(--soft); }
+.detail .close { flex: none; border: 0; background: none; font-size: 1.4rem; line-height: 1; padding: .2rem .4rem; color: var(--soft); }
+.detail dl { margin: .7rem 0 0; }
+.detail .text { margin: .8rem 0 0; font-size: .93rem; white-space: pre-line; }
+.detail .where { margin: .9rem 0 0; font-size: .85rem; color: var(--soft); }
+.detail a { color: var(--pick); }
+.options { display: grid; gap: .7rem; margin: 1rem 0 .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.options.pictures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.option { position: relative; background: var(--tile); border: 2px solid var(--line); border-radius: 10px; padding: .85rem; cursor: pointer; display: flex; flex-direction: column; gap: .5rem; overflow-wrap: anywhere; }
+.option:hover { border-color: var(--soft); }
+.option[aria-checked=true] { border-color: var(--pick); background: var(--pick-bg); }
+.head { display: flex; gap: .3rem .65rem; align-items: start; }
+.key { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 6px; border: 1.5px solid var(--soft); display: grid; place-items: center; font-weight: 700; font-size: .9rem; }
+[aria-checked=true] .key { background: var(--pick); border-color: var(--pick); color: var(--on-pick); }
+.name { font-weight: 600; padding-top: .1rem; }
+.rec { margin-left: auto; padding-top: .2rem; font-size: .8rem; font-weight: 600; color: var(--good); }
+.option p { margin: 0; font-size: .93rem; }
+.option ul { margin: 0; padding: 0; list-style: none; font-size: .9rem; }
+.option li { padding-left: 1.2rem; position: relative; }
+.option li::before { position: absolute; left: .1rem; font-weight: 700; }
+.pro::before { content: "+"; color: var(--good); }
+.con::before { content: "−"; color: var(--bad); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .8rem; margin: 0; font-size: .9rem; }
+dt { color: var(--soft); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.flow { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .85rem; }
+.flow span { border: 1px solid var(--soft); border-radius: 5px; padding: .2rem .5rem; background: var(--card); }
+.flow i { font-style: normal; color: var(--soft); }
+.shot { border: 1px solid var(--line); border-radius: 6px; background: var(--card); padding: 0; overflow: hidden; display: block; width: 100%; cursor: zoom-in; }
+.shot img { display: block; width: 100%; max-height: 26rem; object-fit: contain; }
+.card > .shot { margin-top: .9rem; }
+.why { margin: 0 0 .8rem; font-size: .93rem; max-width: 75ch; }
+.why b { color: var(--good); }
+.own { display: flex; gap: .6rem; align-items: start; }
+.own textarea { flex: 1; min-width: 0; resize: none; field-sizing: content; min-height: 2.6rem; max-height: 14rem; background: var(--tile); border: 1px solid var(--line); border-radius: 8px; padding: .5rem .7rem; }
+.own textarea.need { border-color: var(--hot); }
+.own textarea::placeholder { color: var(--soft); }
+.later[aria-pressed=true] { background: var(--soft); color: var(--card); }
+.need-text { color: var(--hot); font-size: .88rem; margin: .4rem 0 0; }
+footer { position: fixed; inset: auto 0 0; background: var(--card); border-top: 1px solid var(--line); }
+footer .wrap { display: flex; gap: .75rem 1.25rem; align-items: center; padding-block: .8rem; flex-wrap: wrap; }
+.dots { display: flex; flex-wrap: wrap; gap: .3rem; flex: 1 1 10rem; }
+.dots button { width: 1.6rem; height: 1.6rem; border-radius: 5px; border: 1.5px solid var(--line); background: none; font-size: .75rem; padding: 0; color: var(--soft); }
+.dots .done { background: var(--good); border-color: var(--good); color: var(--card); }
+.dots .later-on { border-color: var(--soft); border-style: dashed; }
+.hint { font-size: .8rem; color: var(--soft); }
+.send { background: var(--pick); color: var(--on-pick); border: 0; border-radius: 9px; padding: .7rem 1.5rem; font-weight: 700; }
+.send:disabled { opacity: .45; cursor: not-allowed; }
+.alert { flex-basis: 100%; margin: 0; color: var(--bad); font-weight: 600; }
+.backlog { margin-top: 2rem; }
+.backlog summary { cursor: pointer; font-weight: 600; font-size: 1.05rem; padding: .5rem 0; }
+.backlog > .plain { margin: .25rem 0 1rem; }
+.backlog .card { padding: 1rem 1.25rem; }
+.backlog h2 { font-size: 1rem; }
+.backlog .options { margin: .7rem 0 .6rem; }
+.backlog .option { padding: .5rem .7rem; }
+.finished { min-height: 80vh; display: grid; place-content: center; text-align: center; gap: .5rem; }
+.finished p { margin: 0; color: var(--soft); }
+dialog { border: 0; padding: 0; background: none; max-width: 96vw; max-height: 96vh; }
+dialog img { display: block; width: 94vw; height: 94vh; object-fit: contain; cursor: zoom-out; }
+dialog::backdrop { background: rgb(0 0 0 / .75); }
+[hidden] { display: none !important; }
+@media (max-width: 640px) { .own { flex-wrap: wrap; } .own textarea { flex-basis: 100%; } .hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main class="wrap"></main>
+<footer><div class="wrap">
+  <nav class="dots"></nav>
+  <span class="hint"></span>
+  <button class="send" type="button"></button>
+  <p class="alert" role="alert" hidden></p>
+</div></footer>
+<dialog><img alt=""></dialog>
+<div class="detail" popover tabindex="-1" role="dialog" aria-labelledby="detail-title"></div>
+<script>
+'use strict';
+const D = /*DATA*/null;
+const T = (key, vars) => (D.ui[key] || key).replace(/\{(\w+)\}/g, (_, k) => vars && k in vars ? vars[k] : '');
+const $ = s => document.querySelector(s);
+// Everything on the page is text from the doc: it goes in as text nodes only, never as HTML.
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false && x !== ''));
+  return e;
+}
+
+// The tabs of every run have another port, where localStorage starts empty; a cookie of 127.0.0.1 is kept.
+let theme = /(?:^|; )groovio-theme=dark(?:;|$)/.test(document.cookie) ? 'dark' : 'light';
+document.documentElement.dataset.theme = theme;
+function flipTheme(e) {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  document.cookie = 'groovio-theme=' + theme + '; path=/; max-age=31536000; SameSite=Strict';
+  e.currentTarget.textContent = T(theme === 'dark' ? 'light' : 'dark');
+}
+
+// Every id the doc defines opens its detail. A change-id of one word ("login") only where `sure` names it.
+function ref(id) {
+  return el('button', {class: 'ref', type: 'button', title: D.terms[id].title, 'aria-haspopup': 'dialog',
+    onclick: e => { e.stopPropagation(); detail(id, e.currentTarget); }}, id);
+}
+function linked(text, sure) {
+  return String(text).split(/([\p{L}\p{N}_-]+)/u).map(w =>
+    Object.hasOwn(D.terms, w) && (/-|^G\d+$/.test(w) || (sure || []).includes(w)) ? ref(w) : w);
+}
+function detail(id, from) {
+  const t = D.terms[id], box = $('.detail'), inside = box.contains(from), at = from.getBoundingClientRect();
+  box.replaceChildren(
+    el('header', {}, el('div', {}, el('span', {class: 'id'}, id), el('h3', {id: 'detail-title'}, linked(t.title || id).map(x => x.textContent || x))),
+      el('button', {class: 'close', type: 'button', 'aria-label': T('close'), onclick: () => box.hidePopover()}, '×')),
+    ...[t.facts.length > 0 && el('dl', {}, t.facts.map(([k, v]) => [el('dt', {}, k), el('dd', {}, linked(v, [v]))]).flat()),
+      t.text && el('p', {class: 'text'}, linked(t.text)),
+      el('p', {class: 'where'}, D.doc ? el('a', {href: D.doc, target: '_blank', rel: 'noopener noreferrer'}, T('open_doc', {tab: t.where})) : t.where)
+    ].filter(Boolean));
+  box.scrollTop = 0;
+  if (!inside) {
+    box.showPopover();
+    const w = box.offsetWidth, h = box.offsetHeight, below = at.bottom + 8;
+    box.style.left = scrollX + Math.max(16, Math.min(at.left, document.documentElement.clientWidth - w - 16)) + 'px';
+    box.style.top = scrollY + (below + h <= innerHeight - 8 ? below : Math.max(8, at.top - h - 8 >= 8 ? at.top - h - 8 : innerHeight - h - 8)) + 'px';
+  }
+  box.focus({preventScroll: true});
+}
+
+const items = D.items, picks = {}, views = [];
+let now = 0, saving = Promise.resolve(), timer = 0, over = false;
+for (const i of items) {
+  const d = D.draft[i.id] || {};
+  picks[i.id] = {choice: d.choice || [], later: !!d.later, note: d.note || ''};
+}
+
+// The recommended option carries its own reason; any other "with changes" or "reject" needs the user's words.
+const needsNote = i => !picks[i.id].note.trim() &&
+  i.options.some(o => o.needs_note && picks[i.id].choice.includes(o.key) && !(o.key === i.recommended && i.why));
+function state(i) {
+  const p = picks[i.id];
+  if (p.later) return 'later';
+  return (p.choice.length || p.note.trim()) && !needsNote(i) ? 'done' : 'open';
+}
+
+function post(what) {
+  return fetch(what, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(picks)})
+    .then(r => { if (!r.ok) throw new Error(r.status); });
+}
+function alertText(text) { const a = $('.alert'); a.textContent = text || ''; a.hidden = !text; }
+function save(wait) {
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    saving = saving.then(() => over ? null : post('draft')).then(() => alertText(''), () => over || alertText(T('error')));
+  }, wait || 0);
+}
+
+function choose(n, key) {
+  const i = items[n], p = picks[i.id], had = p.choice.includes(key);
+  if (i.multi) p.choice = had ? p.choice.filter(k => k !== key) : [...p.choice, key];
+  else p.choice = had ? [] : [key];
+  p.later = false;
+  focus(n);
+  draw();
+  save();
+  if (needsNote(i)) views[n].note.focus();
+  return !had;
+}
+function later(n) {
+  const p = picks[items[n].id];
+  p.later = !p.later;
+  if (p.later) p.choice = [];
+  focus(n);
+  draw();
+  save();
+}
+function focus(n) {
+  now = n;
+  views.forEach((v, k) => v.card.classList.toggle('now', k === n));
+}
+function go(n) {
+  if (n < 0 || n >= items.length) return;
+  focus(n);
+  if (items[n].backlog) $('.backlog').open = true;
+  views[n].card.scrollIntoView({block: items[n].options.some(o => o.image !== null) ? 'start' : 'center'});
+}
+
+function shot(index, alt) {
+  const src = 'image/' + index;
+  return el('button', {class: 'shot', type: 'button', 'aria-label': T('zoom') + ': ' + alt, onclick: e => {
+    e.stopPropagation();
+    $('dialog img').src = src;
+    $('dialog img').alt = alt;
+    $('dialog').showModal();
+  }}, el('img', {src, alt}));
+}
+
+function option(i, n, o) {
+  const pick = () => choose(n, o.key);
+  return el('div', {class: 'option', role: i.multi ? 'checkbox' : 'radio', tabindex: 0, 'data-key': o.key, onclick: pick,
+    onkeydown: e => { if (e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); pick(); } }},
+    el('div', {class: 'head'}, el('span', {class: 'key'}, o.key.toUpperCase()),
+      el('span', {class: 'name'}, linked(o.title)), i.recommended === o.key && el('span', {class: 'rec'}, T('recommended'))),
+    o.image !== null && shot(o.image, o.title),
+    o.flow && o.flow.length > 0 && el('div', {class: 'flow'}, o.flow.map((f, k) => [k > 0 && el('i', {'aria-hidden': 'true'}, '→'), el('span', {}, f)]).flat()),
+    o.text && el('p', {}, linked(o.text)),
+    (o.pros || o.cons) && el('ul', {}, (o.pros || []).map(x => el('li', {class: 'pro'}, linked(x))), (o.cons || []).map(x => el('li', {class: 'con'}, linked(x)))),
+    o.facts && o.facts.length > 0 && el('dl', {}, o.facts.map(([k, v]) => [el('dt', {}, String(k)), el('dd', {}, linked(v))]).flat()));
+}
+
+function card(i, n) {
+  const v = {};
+  v.state = el('span', {class: 'state'});
+  v.options = i.options.map(o => option(i, n, o));
+  v.note = el('textarea', {rows: 1, placeholder: T('note'), 'aria-label': T('note'), onfocus: () => focus(n),
+    oninput: e => { picks[i.id].note = e.target.value; if (e.target.value.trim()) picks[i.id].later = false; draw(); save(400); }});
+  v.note.value = picks[i.id].note;
+  v.later = el('button', {class: 'plain later', type: 'button', onclick: () => later(n)}, T('later'));
+  v.need = el('p', {class: 'need-text'}, T('note_needed'));
+  v.card = el('section', {class: 'card', 'aria-labelledby': 'q' + n},
+    el('div', {class: 'meta'}, el('b', {}, linked(i.id, i.blocks)), el('span', {}, T('kind.' + i.kind)),
+      i.refs.length > 0 && el('span', {}, linked(i.refs.join(', '), i.refs)),
+      i.critical && el('span', {class: 'hot'}, T('critical')),
+      i.blocks && i.blocks.length > 0 && el('span', {}, linked(T('blocks', {items: i.blocks.join(', ')}) + (i.then ? ' ' + T('then', {n: i.then}) : ''), i.blocks)),
+      v.state),
+    el('h2', {id: 'q' + n}, linked(i.question)),
+    i.context && el('p', {class: 'context'}, linked(i.context)),
+    i.image !== null && shot(i.image, i.question),
+    el('div', {class: 'options' + (i.options.some(o => o.image !== null) ? ' pictures' : ''), role: i.multi ? 'group' : 'radiogroup', 'aria-labelledby': 'q' + n}, v.options),
+    i.why && el('p', {class: 'why'}, el('b', {}, T('why') + ' '), linked(i.why)),
+    el('div', {class: 'own'}, v.note, v.later), v.need);
+  return v;
+}
+
+function draw() {
+  const count = {done: 0, later: 0, open: 0};          // an untouched backlog item is not something left to do
+  items.forEach((i, n) => {
+    const v = views[n], p = picks[i.id], s = state(i);
+    if (!i.backlog || s !== 'open') count[s]++;
+    v.options.forEach(o => o.setAttribute('aria-checked', p.choice.includes(o.dataset.key)));
+    v.later.setAttribute('aria-pressed', p.later);
+    v.need.hidden = !needsNote(i);
+    v.note.classList.toggle('need', needsNote(i));
+    v.state.textContent = s === 'done' ? '✓' : '';
+    if (v.dot) v.dot.className = s === 'done' ? 'done' : s === 'later' ? 'later-on' : '';
+  });
+  const send = $('.send');
+  send.disabled = !(count.done + count.later);
+  send.textContent = count.open ? T('send_part', {n: count.done + count.later, total: count.done + count.later + count.open}) : T('send');
+  $('.fill').hidden = !items.some(i => i.recommended && state(i) === 'open');
+}
+
+function fill() {
+  for (const i of items) if (i.recommended && state(i) === 'open' && !picks[i.id].choice.length) picks[i.id].choice = [i.recommended];
+  draw();
+  save();
+}
+
+function acceptBacklog() {
+  for (const i of items) if (i.backlog && state(i) === 'open' && !picks[i.id].choice.length) picks[i.id].choice = ['a'];
+  draw();
+  save();
+}
+
+function send() {
+  if ($('.send').disabled || over) return;
+  $('.send').disabled = true;
+  clearTimeout(timer);
+  saving = saving.then(() => post('send')).then(() => {
+    over = true;
+    $('footer').remove();
+    $('main').replaceChildren(el('div', {class: 'finished', role: 'status'}, el('h1', {}, T('sent')), el('p', {}, T('sent_text'))));
+    scrollTo(0, 0);
+  }, () => { alertText(T('error')); $('.send').disabled = false; });
+}
+
+document.documentElement.lang = D.lang;
+document.title = D.title;
+$('main').append(el('header', {}, el('div', {}, el('h1', {}, D.title), D.intro && el('p', {}, linked(D.intro))),
+  el('div', {class: 'tools'}, el('button', {class: 'plain fill', type: 'button', onclick: fill}, T('accept_all')),
+    el('button', {class: 'plain theme', type: 'button', onclick: flipTheme}, T(theme === 'dark' ? 'light' : 'dark')))));
+const backlog = el('details', {class: 'backlog'},
+  el('summary', {}, T('backlog', {n: items.filter(i => i.backlog).length})),
+  el('button', {class: 'plain', type: 'button', onclick: acceptBacklog}, T('backlog_all')));
+items.forEach((i, n) => {
+  const v = card(i, n);
+  if (i.backlog) { views.push(v); backlog.append(v.card); return; }
+  v.dot = el('button', {type: 'button', 'aria-label': i.id, title: i.id + ' ' + i.question, onclick: () => go(n)}, String(n + 1));
+  views.push(v);
+  $('main').append(v.card);
+  $('.dots').append(v.dot);
+});
+if (items.some(i => i.backlog)) $('main').append(backlog);
+backlog.open = items.every(i => i.backlog);
+$('.hint').textContent = T('keys');
+$('.send').addEventListener('click', send);
+$('dialog').addEventListener('click', () => $('dialog').close());
+focus(0);
+draw();
+
+addEventListener('keydown', e => {
+  if (over || $('dialog').open || $('.detail').matches(':popover-open')) return;
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return send(); }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); return go(now + (e.key === 'ArrowDown' ? 1 : -1)); }
+  const key = e.key.toLowerCase(), i = items[now];
+  if (i.options.some(o => o.key === key)) {
+    e.preventDefault();
+    if (choose(now, key) && !i.multi && !needsNote(i)) {
+      const next = items.findIndex((x, n) => n > now && !!x.backlog === !!i.backlog && state(x) === 'open');
+      if (next >= 0) go(next);
+    }
+  }
+});
+</script>
+</body>
+</html>

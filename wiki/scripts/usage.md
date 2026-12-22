@@ -33,21 +33,28 @@ python3 -I scripts/usage.py --change <change-id> [--repo DIR] [--projects-dir DI
 
 Each API call is counted once, though a transcript writes one call on several lines.
 
-**Weight** approximates the API price in units of one Opus input token:
+**Weight** is the list price of a call, in units of one input token of the current Opus ($4 per million). USD per million tokens (list prices of December 2026, the table `PRICES` in the script):
 
-| | Multiplier |
-|---|---|
-| Model | Opus 1, Fable 1, Sonnet 0.6, Haiku 0.2; a synthetic message 0; any other model 1 |
-| Input token | 1 |
-| Cache write | 1.25 (2 with the 1-hour cache) |
-| Cache read | 0.1 |
-| Output token | 5 |
+| Model | Input | Output | Cache read |
+|---|---|---|---|
+| Opus 5.5, 5.6 and newer | 4 | 20 | 0.20 |
+| Opus 4.x, 5 | 5 | 25 | 0.50 |
+| Sonnet 5.5, 5.6 and newer | 2 | 10 | 0.10 |
+| Sonnet 5 | 2 | 10 | 0.20 |
+| Sonnet 4.x | 3 | 15 | 0.30 |
+| Fable 5.2 and newer | 8 | 40 | 0.20 |
+| Fable 5.1 | 10 | 50 | 0.25 |
+| Fable 5 | 10 | 50 | 1.00 |
+| Haiku 5.5 and newer | 0.10 | 0.50 | 0.01 (all three ×5 for a prompt over 100k tokens) |
+| Haiku 4.x | 1 | 5 | 0.10 |
+
+A cache write costs 1.25 × input, or 2 × with the 1-hour cache. A synthetic message counts 0, a model the table does not know counts as the current Opus. Weights printed before version 1.2.0 used rougher multipliers (Sonnet 0.6, a cache read 0.1) and cannot be compared with these.
 
 How a subscription counts usage is not published. Compare weights with each other (before and after a plugin change), not with a bill.
 
 **usd** is Claude Code's own API price of a session: the `totalCostUSD` of the session's `cost-state` lines in the main transcript (subagents included; the script takes the highest, as the value only grows), spread over that session's calls by weight. It is what the same work would cost on the API. It is **not a bill**.
 
-A session without a `cost-state` line (one still running, or cut off) is priced at the median USD per weight unit of the project's other sessions (those with more than 100k weight), else at `FALLBACK_RATE`: $3.18 per million weight, the median of 252 sessions measured in November and December 2026 (p10 2.46, p90 4.00). A change priced this way is marked `est` (`usdEstimated` with `--change`). `--window` prices such sessions the same way, with the median of the sessions it reads.
+A session without a `cost-state` line (one still running, or cut off) is priced at the median USD per weight unit of the project's other sessions (those with more than 100k weight), else at `FALLBACK_RATE`: $4.16 per million weight, the list price times 1.04, the median of what 194 sessions of December 2026 cost against it (p10 1.00, p90 1.24). A change priced this way is marked `est` (`usdEstimated` with `--change`). `--window` prices such sessions the same way, with the median of the sessions it reads.
 
 **tok** is the raw token count of a call: input, cache write, cache read and output added up. Most of it is cache reads, so it says little about price; it is what a usage limit sees.
 
@@ -78,10 +85,10 @@ From the test fixture (one change with an Opus propose worker and a Sonnet apply
 ```
 since 2026-11-15; weight in millions, usd = API price by Claude Code (see --help)
 change                              workers models          calls  end ctx  weight     usd
-add-x                                     2 opus×1 sonnet×1     3    100k     4.1    41.0
-1 changes, average 4.1 weight, $41.0 per change
+add-x                                     2 opus×1 sonnet×1     3    100k     3.1    31.0
+1 changes, average 3.1 weight, $31.0 per change
 day         weight  peak 5h     usd
-2026-11-20     4.1      4.1    41.0
+2026-11-20     3.1      3.1    31.0
 2026-11-21     0.0      0.0     0.0
 ```
 
@@ -99,7 +106,7 @@ With `--json`: `{"since": …, "changes": {"<id>": {"workers", "models", "calls"
 `--change`, from the test fixtures (the same change with its reviewer; a change built inline):
 
 ```
-add-x: wave · $41.01 · 11.1M tok · weight 4.1M · workers 2 (opus×1 sonnet×1) · reviewers 1 · calls 4 · end ctx 100k
+add-x: wave · $31.01 · 11.1M tok · weight 3.1M · workers 2 (opus×1 sonnet×1) · reviewers 1 · calls 4 · end ctx 100k
 add-y: inline · $1.00 · 0.0M tok · weight 0.0M · workers 0 (opus×1) · reviewers 0 · calls 2 · end ctx 0k
 ```
 

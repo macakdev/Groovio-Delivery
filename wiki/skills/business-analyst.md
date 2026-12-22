@@ -52,7 +52,7 @@ The full procedure, the evidence ladder, the scoring rules and the report skelet
 
 ## After you decide
 
-[`/decide`](decide.md) offers each `BA-NN` row with Accept, Accept with changes, Reject and Defer. An accepted proposal becomes a requirement, a brief (its Size line from the handoff block's `size`), a Tracker row and an Inbox `change` row through [`doc-sync`](doc-sync.md). Only then can [`ship-change`](ship-change.md) build it. A rejected one is not proposed again by `re-audit` without new evidence.
+[`/decide`](decide.md) offers each `BA-NN` row with Accept, Accept with changes, Reject and Not yet. An accepted proposal becomes a requirement, a brief (its Size line from the handoff block's `size`), a Tracker row and an Inbox `change` row through [`doc-sync`](doc-sync.md). Only then can [`ship-change`](ship-change.md) build it. A rejected one is not proposed again by `re-audit` without new evidence.
 
 ## Related
 

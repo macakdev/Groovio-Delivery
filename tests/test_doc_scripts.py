@@ -1,8 +1,10 @@
 """Tests for the doc snapshot and what reads it: doc-snapshot.py, mirror.py, pack.py, doc-ops.py,
 preflight.py, change-check.py and groovio_lib.py. Run: python3 -I tests/test_doc_scripts.py"""
 import base64
+import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -856,13 +858,13 @@ class Forecast(unittest.TestCase):
         e = o['changes'][0]
         self.assertEqual((e['size'], e['model'], e['modelReason'], e['visible'], e['source']),
                          ('M', 'sonnet', 'default', True, 'priors'))
-        self.assertAlmostEqual(e['usd'], 3.0)                       # 2.5 × 1.2 (visible)
+        self.assertAlmostEqual(e['usd'], 2.88)                      # 2.4 × 1.2 (visible)
         self.assertIn('no size line', o['warnings'][0])
         self.write('product/05.3-Briefs.md', EN_TABS['05.3-Briefs.md'].replace(
             '**Verification:** V2.', '**Verification:** V2. **Size:** S (protocol) — a new file header.'))
         e = json.loads(self.fc('estimate', 'add-export', '--json', '--repo', self.repo)[1])['changes'][0]
         self.assertEqual((e['size'], e['tag'], e['model'], e['modelReason']), ('S', 'protocol', 'opus', 'protocol'))
-        self.assertAlmostEqual(e['usd'], 5.76)                      # 1.6 × 3 × 1.2
+        self.assertAlmostEqual(e['usd'], 5.04)                      # 1.4 × 3 × 1.2
         self.assertEqual(self.fc('model', 'add-export', '--repo', self.repo)[1].strip(), 'opus (protocol)')
 
     def test_user_model_column_and_mirror(self):
@@ -884,7 +886,7 @@ class Forecast(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         t = json.loads(out)['totals']
         self.assertEqual((t['changes'], t['rounds'], t['criticalPath']), (3, 2, ['add-sync', 'spike-cache']))
-        self.assertAlmostEqual(t['usd'], 3.0 + 7.5 + 7.5)          # export visible; sync and spike on opus
+        self.assertAlmostEqual(t['usd'], 2.88 + 7.2 + 7.2)          # export visible; sync and spike on opus
 
     def test_freeze_is_never_rewritten(self):
         rc, out, err = self.fc('estimate', 'add-export', '--freeze', '--repo', self.repo)
@@ -920,16 +922,16 @@ class Forecast(unittest.TestCase):
             f.write(json.dumps({'type': 'cost-state', 'totalCostUSD': 27.0}) + '\n')
         args = ('actual', 'add-export', '--projects-dir', pdir)
         rc, out, err = self.fc(*args, '--write', cwd=self.repo)
-        self.assertEqual(rc, 1, out + err)                          # +200 %: needs a category and a reason
+        self.assertEqual(rc, 1, out + err)                          # +212 %: needs a category and a reason
         self.assertIn('beyond ±30 %', err)
-        self.assertIn('- forecast: M · opus · inline · visible · $9.00', out)
-        self.assertIn('- variance: +200 % (over)', out)
+        self.assertIn('- forecast: M · opus · inline · visible · $8.64', out)
+        self.assertIn('- variance: +212 % (over)', out)
         self.assertIn('tasks: 2/2 (planned 2 at propose)', out)
         self.assertEqual(self.fc(*args, '--category', 'luck', '--reason', 'x', '--write', cwd=self.repo)[0], 1)
         rc, out, err = self.fc(*args, '--category', 'rework', '--reason', 'Two review rounds.', '--write', cwd=self.repo)
         self.assertEqual(rc, 0, err)
         design = slurp(self.repo, 'openspec', 'changes', 'add-export', 'design.md')
-        self.assertIn('## Cost\n\n- forecast: M · opus · inline · visible · $9.00 · 21.6M tok (priors)\n- actual: $27.00 · '
+        self.assertIn('## Cost\n\n- forecast: M · opus · inline · visible · $8.64 · 19.0M tok (priors)\n- actual: $27.00 · '
                       '0.0M tok · inline · opus×1', design)
         self.assertIn('- category: rework\n- reason: Two review rounds.', design)
         # archived, plus five more: the (M, sonnet, not visible) bucket replaces the priors
@@ -948,7 +950,7 @@ class Forecast(unittest.TestCase):
         self.assertEqual(e['tok'], 20_000_000)                       # 4M tok per $ in those changes
         # an inline build never takes the wave's buckets, and the inline run did not touch them
         e = json.loads(self.fc('estimate', 'add-sync', '--inline', 'sonnet', '--json', '--repo', self.repo)[1])['changes'][0]
-        self.assertEqual((e['mode'], e['source'], e['usd']), ('inline', 'priors', 2.5))
+        self.assertEqual((e['mode'], e['source'], e['usd']), ('inline', 'priors', 2.4))
         self.assertTrue(any({'size': 'M', 'model': 'opus', 'mode': 'inline', 'visible': True, 'n': 1}.items() <= b.items()
                             for b in c['buckets']))
 
@@ -963,6 +965,201 @@ class Forecast(unittest.TestCase):
         self.assertEqual([c['model'] for c in o['changes']], ['sonnet', 'sonnet', 'opus'])
         self.assertEqual(o['totals']['rounds'], 2)                   # level 0: 1, level 1: 2 at --parallel 2
         self.assertEqual(o['totals']['criticalPath'][0], 'add-skeleton')
+
+
+class Decisions(unittest.TestCase):
+    """decisions.py on the English Markdown project: collect, check, the page over HTTP, done."""
+
+    setUp = MarkdownEnglish.setUp
+    tearDown = MarkdownEnglish.tearDown
+    write = MarkdownEnglish.write
+
+    def collect(self, *args):
+        rc, out, err = run('decisions.py', 'collect', *args, '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        return json.loads(out)
+
+    def items(self, run_dir, items, **page):
+        with open(os.path.join(run_dir, 'items.json'), 'w', encoding='utf-8') as f:
+            json.dump(dict(page, items=items), f)
+
+    def gate(self, **gate):
+        self.write('.claude/ship/add-themes/report.json', json.dumps({'change': 'add-themes', 'status': 'gate', 'gate': dict(
+            {'id': 'G2', 'question': 'Which colours?', 'options': ['System', 'Own palette'],
+             'recommendation': 'System', 'what': 'The brief names none.'}, **gate)}))
+
+    def serve(self, run_dir):
+        """(process, port, secret path) of a page being served."""
+        p = subprocess.Popen([sys.executable, '-I', os.path.join(S, 'decisions.py'), 'serve', run_dir, '--no-open',
+                              '--timeout', '0.5', '--repo', self.repo], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (p.kill(), p.communicate()))
+        m = re.search(r'http://127\.0\.0\.1:(\d+)(/\S+/)', p.stdout.readline())
+        self.assertTrue(m)
+        return p, int(m.group(1)), m.group(2)
+
+    def http(self, port, method, path, body=None, **headers):
+        c = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        self.addCleanup(c.close)
+        c.request(method, path, None if body is None else json.dumps(body),
+                  dict({'Content-Type': 'application/json'} if body is not None else {}, **headers))
+        r = c.getresponse()
+        return r.status, r.read()
+
+    def test_collect_order_and_sources(self):
+        self.gate()
+        self.write('product/00-Map.md', EN_TABS['00-Map.md'].replace('| Confirm AD-03 |', '| Confirm AD-03 ' + 'x' * 200 + ' |')
+                   + '| IN-004 | 2026-11-03 | review | Check the wording of R-004 | R-004 | new | – |\n'
+                   + '| IN-005 | 2026-11-03 | decision | BA-01: drop themes | – | new | `add-themes` |\n')
+        self.write('product/05.2-Tracker.md', EN_TABS['05.2-Tracker.md'].replace(
+            '| `add-themes` | themes | R-007 | – |', '| `add-themes` | themes | R-007 | `add-sync` |'))
+        o = self.collect()
+        by = {i['id']: i for i in o['items']}
+        # the gate first, then what holds the critical path (sync → themes), then the rest
+        self.assertEqual([i['id'] for i in o['items']], ['G2 add-themes', 'IN-001', 'IN-005', 'AD-02'])
+        self.assertEqual(o['backlog'], ['IN-004'])                         # it blocks nothing: only its id
+        self.assertEqual((by['IN-001']['blocks'], by['IN-001']['then'], by['IN-001']['critical'], by['IN-001']['ads']),
+                         (['add-sync'], 1, True, ['AD-03']))               # AD-03 is not asked a second time
+        self.assertTrue(by['IN-001']['question'].endswith('x' * 200))      # in full, not as the mirror cuts it
+        self.assertIn('Sync through iCloud', by['IN-001']['about']['AD-03'])
+        self.assertEqual(by['AD-02']['blocks'], ['add-export'])
+        self.assertEqual([x['title'] for x in by['IN-005']['options']], ['Accept', 'Accept with changes', 'Reject'])
+        self.assertEqual((by['G2 add-themes']['recommended'], by['G2 add-themes']['complete']), ('a', True))
+        self.assertNotIn('IN-003', by)                                     # a verify row is not a decision
+        self.assertEqual([i['id'] for i in self.collect('add-sync')['items']], ['IN-001'])
+        self.assertEqual([i['id'] for i in self.collect('AD-03')['items']], ['IN-001'])
+        self.gate(answer='System')
+        self.assertNotIn('G2 add-themes', [i['id'] for i in self.collect()['items']])
+
+    def test_backlog_needs_nothing_from_the_model(self):
+        self.write('product/03.1-Decisions.md', EN_TABS['03.1-Decisions.md']
+                   + '| AD-04 | Dates in UTC | proposed | – | 2026-11-02 | – |\n\n### AD-04 Dates in UTC\n\n**Why:** one format.\n')
+        o = self.collect()
+        self.assertEqual(o['backlog'], ['AD-04'])
+        self.items(o['run'], [{'id': 'IN-001', 'recommended': 'a', 'options': [{'title': 'x'}, {'title': 'y'}]},
+                              {'id': 'AD-02', 'skip': True},
+                              {'id': 'X', 'question': 'q', 'recommended': None, 'options': [{'title': 'x'}, {'title': 'y'}]}])
+        p, port, base = self.serve(o['run'])
+        self.assertIn('Why: one format.', self.http(port, 'GET', base)[1].decode())
+        self.http(port, 'POST', base + 'send', {'AD-04': {'choice': ['a']}})
+        a = json.loads(p.communicate(timeout=20)[0])
+        self.assertEqual([(x['id'], x['state']) for x in a['answers']],    # the backlog last, also behind an added item
+                         [('IN-001', 'open'), ('X', 'open'), ('AD-04', 'answered')])
+        self.assertEqual([i['id'] for i in self.collect('AD-04')['items']], ['AD-04'])   # asked for by name: a full card
+
+    def test_every_id_has_its_detail(self):
+        self.write('product/03.1-Decisions.md', EN_TABS['03.1-Decisions.md']
+                   + '\n### AD-03 Sync through iCloud\n\n**Why:** no server, see R-002 and `add-base`.\n\n- [x] tried\n')
+        self.gate()
+        r = self.collect()['run']
+        self.items(r, [{'id': 'IN-001', 'recommended': 'a', 'context': 'AD-99 is nowhere, G1 is.',
+                        'options': [{'title': 'x'}, {'title': 'y'}]}, {'id': 'AD-02', 'recommended': 'a'}])
+        _, port, base = self.serve(r)
+        page = self.http(port, 'GET', base)[1].decode()
+        d = json.loads(re.search(r'^const D = (.*);$', page, re.M).group(1))
+        t = d['terms']
+        self.assertEqual(t['AD-03'], {'title': 'Sync through iCloud', 'where': os.path.join('product', '03.1-Decisions.md'),
+                                      'facts': [['Status', 'proposed'], ['Date', '2026-11-02'], ['Change-id', 'add-sync']],
+                                      'text': 'Why: no server, see R-002 and add-base.\n\n☑ tried'})
+        self.assertIn('☐ The PDF has every page', t['R-002']['text'])      # named only inside another detail
+        self.assertEqual((t['G1']['title'], t['G1']['text']), ('Scope', 'the brief cannot be met.'))
+        self.assertIn('a dark theme', t['add-themes']['text'])             # a change: its Tracker row and its brief
+        self.assertIn(['Status', 'archived'], t['add-base']['facts'])
+        self.assertNotIn('AD-99', t)
+        self.assertIsNone(d['doc'])                                        # a Markdown doc has no address to open
+        self.assertEqual(next(i for i in d['items'] if i['id'] == 'IN-001')['refs'], ['AD-03'])
+        self.write('product/05.1-Protocol.md', '# Protocol\n\n| Gate | When |\n| --- | --- |\n| G1 | The brief cannot be met |\n')
+        _, port, base = self.serve(r)
+        self.assertIn('"G1": {"title": "The brief cannot be met"', self.http(port, 'GET', base)[1].decode())
+        # a Claude Doc has an address; without its snapshot the page works, only without details
+        self.write('CLAUDE.md', 'Product doc: https://claude.ai/code/artifact/00000000-0000-4000-8000-000000000000\n')
+        _, port, base = self.serve(r)
+        other = json.loads(re.search(r'^const D = (.*);$', self.http(port, 'GET', base)[1].decode(), re.M).group(1))
+        self.assertEqual((other['terms'], other['doc'][:26]), ({}, 'https://claude.ai/code/art'))
+        self.assertNotIn(self.repo, page)
+
+    def test_runs(self):
+        first, second = self.collect('--empty'), self.collect('--empty')
+        self.assertEqual(first['items'], [])
+        self.assertNotEqual(first['run'], second['run'])                   # also within the same second
+        rc, out, _ = run('decisions.py', 'serve', first['run'], '--no-open', '--repo', self.repo)
+        self.assertEqual((rc, out.strip()), (1, 'error: there is nothing to decide in this run'))
+        self.assertEqual(run('decisions.py', 'done', first['run'])[0], 2)  # no answers yet
+        self.assertEqual(run('decisions.py', 'serve', '/nonexistent', '--repo', self.repo)[0], 2)
+
+    def test_check_names_every_error(self):
+        r = self.collect('--empty')['run']
+        ok = {'title': 'x'}
+        self.items(r, [{'id': 'A', 'question': 'q', 'options': [ok]},
+                       {'id': 'B', 'question': '', 'options': [ok, ok], 'recommended': 'z'},
+                       {'id': 'C', 'question': 'q', 'options': [ok, {'title': 'y', 'image': '/etc/hosts', 'flow': 'a → b'}]}])
+        rc, out, _ = run('decisions.py', 'serve', r, '--no-open', '--repo', self.repo)
+        self.assertEqual(rc, 1)
+        for line in ('A: needs 2 to 6 options', 'B: no question', "B: recommended 'z' is not an option",
+                     'C: no recommended option', 'C: option b: flow must be a list', 'C: option b: image /etc/hosts is not an image'):
+            self.assertIn('error: ' + line, out)
+
+    def test_no_page_in_a_remote_or_headless_session(self):
+        r = self.collect('IN-001')['run']
+        self.items(r, [{'id': 'IN-001', 'recommended': 'a', 'options': [{'title': 'x'}, {'title': 'y'}]}])
+        for env in ({'SSH_CONNECTION': '1 2 3 4'}, {'CLAUDE_CODE_REMOTE': 'true'}, {'CLAUDE_CODE_ENTRYPOINT': 'sdk-cli'}):
+            self.assertEqual(run('decisions.py', 'serve', r, '--repo', self.repo, env=dict(os.environ, **env))[0], 4, env)
+
+    def test_page_draft_send_done(self):
+        self.gate()
+        o = self.collect()
+        r = o['run']
+        self.write('board.png', 'not really a picture')
+        board = os.path.join(self.repo, 'board.png')
+        self.items(r, [
+            {'id': 'IN-001', 'question': 'How to sync? </script><b>', 'recommended': 'a', 'why': 'No server.', 'options': [
+                {'title': 'iCloud', 'image': board}, {'title': 'A server'}]},
+            {'id': 'AD-02', 'recommended': 'a'},
+            {'id': 'X', 'question': 'Which ones?', 'multi': True, 'recommended': None,
+             'options': [{'title': 'one'}, {'title': 'two'}, {'title': 'three'}]}])
+        p, port, base = self.serve(r)
+        code, body = self.http(port, 'GET', base)
+        page = body.decode()
+        self.assertEqual(code, 200)
+        self.assertEqual(page.count('</script>'), 1)                       # the doc's text cannot end the script
+        self.assertNotIn(self.repo, page)                                  # no local path reaches the page
+        self.assertEqual(self.http(port, 'GET', base + 'image/0'), (200, b'not really a picture'))
+        # without the secret path, from another host name, as another content type, a file nobody listed
+        self.assertEqual(self.http(port, 'GET', '/')[0], 404)
+        self.assertEqual(self.http(port, 'GET', base, Host=f'evil.example:{port}')[0], 404)
+        self.assertEqual(self.http(port, 'POST', '/x/send', {})[0], 404)
+        self.assertEqual(self.http(port, 'POST', base + 'send', {}, **{'Content-Type': 'text/plain'})[0], 404)
+        self.assertEqual(self.http(port, 'GET', base + 'image/1')[0], 404)
+        self.assertEqual(self.http(port, 'GET', base + 'image/../items.json')[0], 404)
+        picks = {'G2 add-themes': {'choice': ['b'], 'note': 'two colours'}, 'IN-001': {'choice': ['a', 'b']},
+                 'AD-02': {'choice': ['b'], 'note': ' '}, 'X': {'choice': ['c', 'a', 'zz']}, 'unknown': {'choice': ['a']}}
+        self.assertEqual(self.http(port, 'POST', base + 'draft', picks)[0], 200)
+        self.assertIn('two colours', self.http(port, 'GET', base)[1].decode())   # a reload keeps the clicks
+        self.assertEqual(self.http(port, 'POST', base + 'send', picks)[0], 200)
+        out, err = p.communicate(timeout=20)
+        self.assertEqual(p.returncode, 0, err)
+        a = json.loads(out)
+        by = {x['id']: x for x in a['answers']}
+        self.assertEqual(a['counts'], {'answered': 3, 'later': 0, 'open': 1})
+        self.assertEqual((by['IN-001']['choice'], by['IN-001']['titles'], by['IN-001']['why'], by['IN-001']['ads']),
+                         (['a'], ['iCloud'], 'No server.', ['AD-03']))
+        self.assertEqual(by['AD-02']['state'], 'open')                     # "with changes" without the changes
+        self.assertEqual(by['X']['choice'], ['a', 'c'])
+        report = json.loads(slurp(self.repo, '.claude', 'ship', 'add-themes', 'report.json'))
+        self.assertEqual(report['gate']['answer'], 'Own palette — two colours')
+        # sent and not yet written into the doc: the next session finds it, and serving it again gives the answers
+        self.assertEqual(self.collect('--empty')['unprocessed'], [r])
+        rc, out, _ = run('decisions.py', 'serve', r, '--repo', self.repo)
+        self.assertEqual((rc, json.loads(out)), (0, a))
+        self.assertEqual(run('decisions.py', 'done', r)[0], 0)
+        self.assertEqual(self.collect('--empty')['unprocessed'], [])
+
+    def test_timeout_keeps_the_draft(self):
+        r = self.collect('IN-001')['run']
+        self.items(r, [{'id': 'IN-001', 'recommended': 'a', 'options': [{'title': 'x'}, {'title': 'y'}]}])
+        rc, _, err = run('decisions.py', 'serve', r, '--no-open', '--timeout', '0.002', '--repo', self.repo)
+        self.assertEqual(rc, 3)
+        self.assertIn('serve the same run again', err)
+        self.assertFalse(os.path.exists(os.path.join(r, 'answers.json')))
 
 
 class Readiness(unittest.TestCase):
@@ -1202,7 +1399,7 @@ class Genesis(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         tracker = slurp(self.repo, 'product', '05.2-Tracker.md')
         self.assertIn('**For the agent:** –\n\n| Change-id |', tracker)
-        self.assertIn('| `add-sync` | sync | R-002 | `add-list` | proposed | – | – | 2 | no board | – | L · opus · $16.50 | – |',
+        self.assertIn('| `add-sync` | sync | R-002 | `add-list` | proposed | – | – | 2 | no board | – | L · opus · $13.50 | – |',
                       tracker)
         self.assertIn('**Size:** L (protocol)', slurp(self.repo, 'product', '05.3-Briefs.md'))
         self.assertIn('| List.Main | – | R-001 | / | not drawn |', slurp(self.repo, 'product', '04-Design.md'))

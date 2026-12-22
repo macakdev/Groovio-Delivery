@@ -2,6 +2,27 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.2.0 — 2026-12-22
+
+**Decide everything on one page.** Decisions used to come as text, four at a time, in several rounds, and the proposed ADs and review rows only after another question. Now everything that waits on you is on one local page: you click A, B or C on each card, or write your own answer, and press OK once. The answers go straight to the session, which writes them into the doc and goes on.
+
+- **`decisions.py`** (new): `collect` finds the open `decision` rows, the ADs still `proposed`, the `review` rows and the workers stopped at a gate, and puts what holds up the most first; `serve` shows the page and ends when the answers are sent; `done` marks them as written. Options can carry points for and against, figures, a small flow of boxes for an architecture and pictures for design variants. Clicks are kept through a closed tab or a timeout, and answers a session never wrote down are found by the next one.
+- **A long backlog does not bury what matters.** Tried on 13 real projects, two of them had 44 proposed ADs and 25 review rows with one blocked change. What blocks nothing is folded at the end with one button to accept it all, and costs the model nothing.
+- **No ID left unexplained.** `AD-03`, `R-012`, a gate or a change-id on the page opens its detail from the doc, and with a Claude Doc a link to it. The page is light, with a switch to dark that the browser remembers.
+- **Local only.** The page is served from `127.0.0.1` under a random secret path, loads nothing from outside and stops when you send. A remote or headless session asks in the chat as before.
+- **`/decide`, `/design`, `/readiness`, `/genesis`** and the wave's gates use it. `/design` shows the variants side by side together with the open decisions around the same changes.
+- **A gate can be answered from another session:** the answer is stored in the worker's report, and the wave's integrator resumes the worker with it.
+- `/decide` takes AD and change ids as well, and with a Markdown doc it no longer commits when the checkout is not on the base or the doc folder held other changes.
+
+**Costs measured with today's prices.** `usage.py` weighed models by one rough factor each (Sonnet 0.6 of Opus, a cache read 0.1 of an input token). With the current models that is wrong: a Sonnet token costs half of an Opus one and a cache read a twentieth of an input token. It now has a table of list prices by model version. On 194 recent sessions the recorded price was 1.04 × the new one at the median. Weights are not comparable with those printed by older versions.
+
+- The forecast's priors come from 60 changes built by Sonnet workers instead of 24: S $1.40, M $2.40, L $4.50 (were 1.60, 2.50, 5.50). Fable is priced at twice Opus. A project with its own archived costs keeps using those.
+- `usage.py --change` reads the transcripts of an inline change once, not twice.
+
+**Tests in half a minute.** `tests/all.py` runs the seven test files side by side; CI uses it.
+
+A project needs no change besides `ship.plugin`.
+
 ## 1.1.2 — 2026-12-22
 
 **Fix: the scripts find the doc's tabs again.** Since 2026-12-22 the Claude Docs connector names a Markdown export `<doc title> – <tab name>.md` instead of `<tab name>.md`. The snapshot hook stored that as the tab's name, so `doc-ops.py`, `mirror.py` and `pack.py` reported tabs as missing (`tab "design" is not in the snapshot`), a new export did not help, and `stamp` could write the bad name into the committed state file.

@@ -24,6 +24,7 @@ Python scripts run as `python3 -I <plugin root>/scripts/<name>.py`. `-I` keeps t
 | [`change-check.py`](change-check.md) | The self-check of one change, before code and before archive |
 | [`project-check.py`](project-check.md) | Is the project up to date with the plugin? |
 | [`init.py`](init.md) | Detects the stack and writes the setup for `/init` |
+| [`decisions.py`](decisions.md) | The decision page: collects what waits on you, shows it on one local page, hands your answers to the session |
 | [`readiness.py`](readiness.md) | What a wave would stop on, change by change; the wave's answers kept for `/ship-wave` |
 | [`genesis.py`](genesis.md) | Renders a genesis definition and plan as doc tabs, gates the architecture decisions, checks the plan against the doc |
 

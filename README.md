@@ -9,7 +9,7 @@
 A [Claude Code](https://claude.com/claude-code) plugin that turns a living product doc into shipped, reviewed and merged changes.<br>
 It builds one change at a time or a whole wave of them in parallel git worktrees, and your laptop stays usable while it does.
 
-[![Version](https://img.shields.io/badge/version-1.1.2-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs)
 [![Built on OpenSpec](https://img.shields.io/badge/built%20on-OpenSpec-6b5bd2)](https://github.com/Fission-AI/OpenSpec)
@@ -133,7 +133,7 @@ Every lane is a skill. Type its name, or just say what you want: "what's next?" 
 | `/groovio-delivery:ship-wave [--parallel N] [--until-empty] [--dry-run] [<id> …]` | Ready changes side by side: a fresh worker per change in its own worktree, integrated one at a time on the base branch. |
 | `/groovio-delivery:fix <what>` | A quick fix on the base branch with checks, no OpenSpec; recorded through commit trailers. |
 | `/groovio-delivery:design <board \| IN-NNN \| change \| text> [--variants N] \| ahead` | Design variants on a Design canvas, your pick, the winner promoted (needs a canvas, with either doc backend). |
-| `/groovio-delivery:decide [IN-NNN …] [--list]` | The decisions waiting on you, most blocking first, with options and a recommendation; reports what got unblocked. |
+| `/groovio-delivery:decide [IN-NNN …] [--list]` | Everything that waits on your decision, on one page in your browser, most blocking first: click A, B or C or write your own answer, press OK, and the answers are written and the unblocked work named. |
 | `/groovio-delivery:verify [IN-NNN …] [--list] [--install]` | The checks only you can do (a device, playing it, real data), agreed before the build and asked after archive. |
 | `/groovio-delivery:release [--site-only] [--notes-only] [<note>]` | Release notes from the changes and fixes since the last build, your release command, one Releases row. |
 | `/groovio-delivery:doc-pull` / `doc-push` | Sync: what changed in the doc since last time / write the delivery state back (silent, automatic after archive). |
@@ -195,7 +195,7 @@ A change is visible when it names boards, touches `ship.ui.paths`, or says it ha
 
 ## Know what it costs: before, during and after
 
-- **Before** (`scripts/forecast.py estimate`): every planned change gets a forecast in dollars at API price and in tokens. It comes from the brief's Size line (S, M, L), the model and whether the change is visible. Until a project has its own history, the priors come from measured changes (99 in 2026-11; the Sonnet prices from the 24 built by two workers). After 5 archived changes per bucket (this project's, or pooled from your other projects), the project's own data replaces the priors. A wave's forecast adds the range, the critical path, the rounds and the 5-hour windows at your budget.
+- **Before** (`scripts/forecast.py estimate`): every planned change gets a forecast in dollars at API price and in tokens. It comes from the brief's Size line (S, M, L), the model and whether the change is visible. Until a project has its own history, the priors come from measured changes (60 built by Sonnet workers). After 5 archived changes per bucket (this project's, or pooled from your other projects), the project's own data replaces the priors. A wave's forecast adds the range, the critical path, the rounds and the 5-hour windows at your budget.
 - **Which model** (`forecast.py model`): Sonnet by default. The heavy model goes only to spikes, protocols, file formats, journals and performance budgets, or to whatever you write into the Tracker's `Model` cell. "It's big" is never a reason: an Opus worker cost about 3.5 times a Sonnet one.
 - **During:** with `ship.budget: 150` the integrator runs `usage.py --window --budget 150` before every spawn and starts nothing new at the budget. `/readiness` shows how many such windows the wave needs and agrees the 5-hour cap for that wave with you up front.
 - **After** (`forecast.py actual`): before archive, every change gets a `## Cost` section in its `design.md`: the frozen forecast, what its workers and reviewer really cost (`usage.py --change`), and the variance. Beyond ±30 % either way the lane names a category (scope, rework, gate, restart, context, model, estimate, env) and the reason. The Shipped block and the Tracker's `Actual` column show it. `forecast.py calibrate` and `/delivery-retro` turn the reasons into lessons.
@@ -254,7 +254,7 @@ ship:
   forecast:
     variance: 30                   # %, either way: beyond it a change's ## Cost names a category and a reason
   claude_md_budget: 12000          # bytes; CLAUDE.md never grows past it
-  plugin: 1.1.2                    # written by init and /upgrade
+  plugin: 1.2.0                    # written by init and /upgrade
 ```
 
 `CLAUDE.md` holds the doc link (`Product doc:` with a folder or a URL, and optionally `Design canvas:`). `.gitignore` gets `.claude/.doc-push-pending`, `.claude/worktrees/` and `.claude/ship/`. The router's mirror lives inside the git directory and never needs ignoring.
@@ -292,7 +292,7 @@ groovio-delivery is opinionated and local. Use it next to these tools, not inste
 - **macOS first.** Tested on macOS with `/bin/bash` 3.2 and BSD tools. Linux is untested.
 - **1.0 is new in public.** The procedures have run for weeks in private, in Slovak, on Claude Docs. The English skills, `/init` and the Markdown doc are covered by script tests but have not yet run end to end with a model. Reports are very welcome.
 - **Markdown doc, inline gate.** When `/ship-change` stops at a gate, the Tracker's `waiting at gate` state is committed on the change branch (with the work in progress), not on the base, so the base still shows `in progress` until the change is integrated.
-- **Markdown doc, `/decide` and `/verify`** commit their doc edits on the base branch without first checking that the checkout is on the base and clean.
+- **Markdown doc, `/verify`** commits its doc edits on the base branch without first checking that the checkout is on the base and clean.
 - **Claude Doc, newest-first rows.** `doc-ops.py row --top` works only for a Markdown doc. In a Claude Doc a newest-first row (Journal › Releases) is written as `doc-sync › references/docs-ops.md` shows.
 - **`/design`** needs a Design canvas on claude.ai. Without one, boards are image files referenced from Design › Screens.
 
@@ -308,7 +308,7 @@ Never. It merges into your local base branch with a fast-forward. Pushing is you
 Anything with a command line check works. `init` detects Make, npm/pnpm/yarn/bun, Go, Cargo, pytest, Xcode and Godot, and asks when it can't tell.
 
 **How much does a wave cost?**
-Ask before you run it: `/readiness` prints the forecast of the wave (dollars at API price, tokens, range, 5-hour windows). Measured on 24 changes built by two Sonnet workers, a change cost $1.58 at p25, $2.51 at the median and $3.79 at p75. Workers default to Sonnet, and Opus is used only where the router's narrow rule says it pays. After the wave, `forecast.py calibrate` shows how far off the forecasts were, and your own numbers replace the priors.
+Ask before you run it: `/readiness` prints the forecast of the wave (dollars at API price, tokens, range, 5-hour windows). Measured on 60 changes built by Sonnet workers, a change cost $1.41 at p25, $2.38 at the median and $3.43 at p75. Workers default to Sonnet, and Opus is used only where the router's narrow rule says it pays. After the wave, `forecast.py calibrate` shows how far off the forecasts were, and your own numbers replace the priors.
 
 **What if a worker dies or the session restarts?**
 Every worker keeps a `report.json`. SessionStart lists the ones left running, and `/ship-wave` resumes them. A worker that had only proposed gets a fresh apply worker.
@@ -322,10 +322,11 @@ Each one is a fixed procedure for one kind of work. You pick the lane, and the l
 ## Development
 
 ```sh
+python3 -I tests/all.py                 # all seven test files side by side, about half a minute
 python3 -I tests/test_route.py          # router
 python3 -I tests/test_heavy_gate.py     # heavy-command and worktree gates
 python3 -I tests/test_project_check.py  # is a project up to date
-python3 -I tests/test_doc_scripts.py    # snapshot, mirror, pack, doc-ops, preflight, change-check, init, languages, Markdown doc
+python3 -I tests/test_doc_scripts.py    # snapshot, mirror, pack, doc-ops, preflight, change-check, init, languages, Markdown doc, decision page
 python3 -I tests/test_usage.py          # cost per change
 python3 -I tests/test_wiki.py           # the wiki covers every skill, agent, script, hook and key
 tests/test-hooks.sh                     # hooks, check slots, reaper

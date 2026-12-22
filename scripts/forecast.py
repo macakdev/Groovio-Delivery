@@ -13,7 +13,7 @@ brief's `**Size:** S|M|L [(tag)]` line (no size: M, with a warning), the model t
 whether the change is visible (it names boards: evidence and a reviewer). The price comes from the
 archived changes of this project and of every project with the plugin installed (their `## Cost`
 sections), per bucket (size, model, visible) once a bucket has 5 of them; before that from priors
-measured in 2026-11 (99 changes measured; the Sonnet priors from the 24 built by two workers, see PRIORS). `--all`: every change not archived, rejected or
+measured on 60 changes built by Sonnet workers (see PRIORS). `--all`: every change not archived, rejected or
 paused, with totals, the critical path, the rounds a wave of `--parallel N` needs and the 5-hour
 windows at `ship.budget`. `--plan`: the changes of a genesis plan.json instead of the Tracker.
 `--freeze` writes `<main checkout>/.claude/ship/<id>/forecast.json` once, at the claim; a frozen
@@ -59,14 +59,15 @@ import mirror as mirror_mod  # noqa: E402
 import usage  # noqa: E402
 
 # USD at API price per change for a sonnet worker pair (propose + apply), by size: p25, median and between
-# p75 and p90 of 24 changes shipped by two sonnet workers after 2026-11-24 (p25 1.58, p50 2.51, p75 3.79,
-# p90 6.87). Opus: the price ratio (1.67) times longer runs; the 2026-11 opus median was 17.88 against
-# 3.43 for sonnet over the same weeks, partly because opus got the bigger changes, so 3 rather than 5.
-PRIORS = {'S': 1.6, 'M': 2.5, 'L': 5.5}
-MODEL_FACTOR = {'sonnet': 1.0, 'opus': 3.0, 'fable': 3.0, 'haiku': 0.33}
+# p75 and p90 of 60 changes shipped by sonnet workers from 2026-11-24 to 2026-12-22 (p25 1.41, p50 2.38,
+# p75 3.43, p90 5.19). Opus: the price ratio (2) times longer runs, so 3; only 5 such changes, too few to
+# measure it. Fable costs twice as much as opus, haiku a tenth to a half of sonnet, by the prompt's length.
+PRIORS = {'S': 1.4, 'M': 2.4, 'L': 4.5}
+MODEL_FACTOR = {'sonnet': 1.0, 'opus': 3.0, 'fable': 6.0, 'haiku': 0.33}
 VISIBLE_FACTOR = 1.2           # evidence and a reviewer
-BAND = (0.65, 1.5)             # p25 and p75 around the median, from the same 24 changes
-TOK_PER_USD = {'sonnet': 3.9e6, 'opus': 2.4e6, 'fable': 2.4e6, 'haiku': 11.7e6}   # medians of the same data
+BAND = (0.6, 1.45)             # p25 and p75 around the median, from the same 60 changes
+# medians of the same data for sonnet and opus; fable and haiku from their price against those
+TOK_PER_USD = {'sonnet': 2.8e6, 'opus': 2.2e6, 'fable': 1.5e6, 'haiku': 8.5e6}
 MIN_BUCKET = 5
 TAGS = ('spike', 'protocol', 'format', 'journal', 'performance')
 CATEGORIES = ('scope', 'rework', 'gate', 'restart', 'context', 'model', 'estimate', 'env', 'other')
@@ -223,7 +224,7 @@ def estimate(change, ship, own, pooled, inline=None):
                             tok=round(med * factor * tpu), source=f'{label} n={len(b)}'), warn
     usd = PRIORS[size] * MODEL_FACTOR.get(model, 1.0) * (VISIBLE_FACTOR if visible else 1.0)
     return dict(base, usd=round(usd, 2), low=round(usd * BAND[0], 2), high=round(usd * BAND[1], 2),
-                tok=round(usd * TOK_PER_USD.get(model, 3.9e6)), source='priors'), warn
+                tok=round(usd * TOK_PER_USD.get(model, 2.8e6)), source='priors'), warn
 
 
 def forecast_line(e):

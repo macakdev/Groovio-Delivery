@@ -15,13 +15,7 @@ jobs:
           git config --global user.email ci@example.com
           git config --global user.name CI
           git config --global init.defaultBranch main
-      - run: python3 -I tests/test_route.py
-      - run: python3 -I tests/test_heavy_gate.py
-      - run: python3 -I tests/test_project_check.py
-      - run: python3 -I tests/test_doc_scripts.py
-      - run: python3 -I tests/test_usage.py
-      - run: python3 -I tests/test_wiki.py
-      - run: tests/test-hooks.sh
+      - run: python3 -I tests/all.py
       - run: python3 -I scripts/language.py check
       - name: no personal data (home paths, e-mail addresses, tokens, keys)
         run: python3 -I .github/privacy-check.py --all

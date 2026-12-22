@@ -30,8 +30,8 @@ class Usage(unittest.TestCase):
         # the integrator: one call, written twice (a transcript repeats a call per content block)
         line = call('2026-11-20T08:00:00Z', 'claude-opus-5-5', 'm0', inp=1000)
         # Claude Code's price of the whole session (subagents included): the last cost-state wins.
-        # Weight of all its calls is 4_102_499 (the old worker's call included), so 1e-5 USD per unit.
-        cost = [json.dumps({'type': 'cost-state', 'totalCostUSD': usd}) for usd in (1.0, 41.02499)]
+        # Weight of all its calls is 3_102_499 (the old worker's call included), so 1e-5 USD per unit.
+        cost = [json.dumps({'type': 'cost-state', 'totalCostUSD': usd}) for usd in (1.0, 31.02499)]
         self.write(os.path.join(self.pdir, enc, 's1.jsonl'), [line, line] + cost)
         # propose worker (opus) and apply worker (sonnet) of add-x; a reviewer; one call before --since
         self.agent(sess, 'a1', {'agentType': 'groovio-delivery:ship-worker', 'description': 'ship add-x'},
@@ -74,9 +74,9 @@ class Usage(unittest.TestCase):
         self.assertEqual(c['models'], {'opus': 1, 'sonnet': 1})
         self.assertEqual(c['calls'], 3)
         self.assertEqual(c['endctx'], 100_000)               # the propose worker's last call
-        # opus: 0.1 * 10M + 100k; sonnet: 0.6 * 5 * 1M
-        self.assertAlmostEqual(c['w'], 1_000_000 + 100_000 + 3_000_000)
-        self.assertAlmostEqual(c['usd'], 41.0)
+        # opus: 10M cache reads at 0.2/4 + 100k; sonnet: 1M output at 10/4
+        self.assertAlmostEqual(c['w'], 500_000 + 100_000 + 2_500_000)
+        self.assertAlmostEqual(c['usd'], 31.0)
 
     def test_tokens_and_reviewer(self):
         c = self.run_json()['changes']['add-x']
@@ -91,18 +91,18 @@ class Usage(unittest.TestCase):
         o = json.loads(p.stdout)
         self.assertEqual(o['mode'], 'wave')
         self.assertEqual((o['workers'], o['reviewers'], o['extraWorkers'], o['calls']), (2, 1, 0, 4))
-        self.assertAlmostEqual(o['w'], 4_100_500)                       # workers and the reviewer
+        self.assertAlmostEqual(o['w'], 3_100_500)                       # workers and the reviewer
         self.assertEqual(o['tok'], 11_100_500)
         self.assertIsNone(o['window'])                                  # the integrator never counts
 
     def test_days_and_peak(self):
         d = self.run_json()['days']
-        total = 1000 + 1_100_000 + 3_000_000 + 500 + 0.2 * 1000   # the integrator's duplicate line counts once
+        total = 1000 + 600_000 + 2_500_000 + 500 + 25   # the integrator's duplicate line counts once
         self.assertEqual(len(d), 1)
         day = next(iter(d.values()))
         self.assertAlmostEqual(day['weight'], total)
         # 08:00–11:00 fall in one 5-hour window; 23:00 does not
-        self.assertAlmostEqual(day['peak5h'], total - 200)
+        self.assertAlmostEqual(day['peak5h'], total - 25)
         # the worktree session has no cost-state: it is priced at the project's median rate (1e-5 per unit)
         self.assertAlmostEqual(day['usd'], total * 1e-5)
 
@@ -111,7 +111,7 @@ class Usage(unittest.TestCase):
                             '--projects-dir', self.pdir], capture_output=True, text=True, check=True)
         self.assertIn('add-x', p.stdout)
         self.assertIn('opus×1 sonnet×1', p.stdout)
-        self.assertIn('1 changes, average 4.1 weight, $41.0 per change', p.stdout)
+        self.assertIn('1 changes, average 3.1 weight, $31.0 per change', p.stdout)
 
     def test_symlinked_project_path(self):
         # Claude Code may name the folder after the path as given; a symlink to the project still finds it.
@@ -122,6 +122,36 @@ class Usage(unittest.TestCase):
         p = subprocess.run([sys.executable, '-I', SCRIPT, '--repo', link, '--projects-dir', self.pdir,
                             '--since', '2026-11-20', '--json'], capture_output=True, text=True)
         self.assertIn('add-x', json.loads(p.stdout)['changes'])
+
+
+class Prices(unittest.TestCase):
+    """The price table: a version before its family, the newest version for a model newer than the table."""
+
+    def setUp(self):
+        sys.path.insert(0, os.path.dirname(SCRIPT))
+        import usage
+        self.u = usage
+
+    def test_versions(self):
+        for model, want in (('claude-opus-5-6', ('opus', 4, 20, 0.2)), ('claude-opus-5-5', ('opus', 4, 20, 0.2)),
+                            ('claude-opus-5', ('opus', 5, 25, 0.5)), ('claude-opus-5-20260401', ('opus', 5, 25, 0.5)),
+                            ('claude-opus-4-8', ('opus', 5, 25, 0.5)), ('claude-opus-6', ('opus', 4, 20, 0.2)),
+                            ('claude-sonnet-5-6', ('sonnet', 2, 10, 0.1)), ('claude-sonnet-5', ('sonnet', 2, 10, 0.2)),
+                            ('claude-sonnet-4-6', ('sonnet', 3, 15, 0.3)), ('claude-fable-5-2', ('fable', 8, 40, 0.2)),
+                            ('claude-mythos-5-1', ('fable', 10, 50, 0.25)), ('claude-fable-5', ('fable', 10, 50, 1)),
+                            ('claude-haiku-4-5', ('haiku', 1, 5, 0.1)), ('claude-haiku-5-5', ('haiku', 0.1, 0.5, 0.01)),
+                            ('something-new', ('', 4, 20, 0.2))):
+            self.assertEqual(self.u.price(model), want, model)
+
+    def test_weight(self):
+        w = self.u.weight
+        self.assertAlmostEqual(w({'input_tokens': 100}, 'claude-opus-5-6'), 100)
+        self.assertAlmostEqual(w({'cache_creation_input_tokens': 100, 'cache_creation':
+                                  {'ephemeral_1h_input_tokens': 40}}, 'claude-opus-5-6'), 60 * 1.25 + 40 * 2)
+        self.assertEqual(w({'input_tokens': 100}, '<synthetic>'), 0)
+        # the current Haiku costs five times as much once the prompt is over 100k tokens
+        self.assertAlmostEqual(w({'input_tokens': 100_000}, 'claude-haiku-5-5'), 2_500)
+        self.assertAlmostEqual(w({'input_tokens': 200_000}, 'claude-haiku-5-5'), 25_000)
 
 
 class Inline(unittest.TestCase):
@@ -162,7 +192,7 @@ class Inline(unittest.TestCase):
         self.assertEqual(o['mode'], 'inline')
         self.assertEqual(o['calls'], 2)
         self.assertEqual(o['tok'], 10_200)
-        self.assertAlmostEqual(o['w'], 1000 + 900 + 1000)
+        self.assertAlmostEqual(o['w'], 1000 + 450 + 1000)
         self.assertEqual(o['window'], {'start': '2026-11-20T10:00:00', 'end': '2026-11-20T10:40:00'})
         self.assertEqual(o['models'], {'opus': 1})
 

@@ -67,7 +67,7 @@ printf 'Unsynced product commits: %s.\n' "$n"
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
   lang=$(python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/language.py" lang --repo "$dir" 2>/dev/null)
   [ -n "$lang" ] && printf 'Project language: %s. Speak to the user in it and write the doc and the OpenSpec artifacts in it; the doc'"'"'s labels are in preflight.py (key vocab).\n' "$lang"
-  printf 'Plugin scripts: %s/scripts (preflight.py, doc-snapshot.py, mirror.py, route.py, pack.py, doc-ops.py, change-check.py, project-check.py, language.py, ship-check.sh, ship-lock.sh, ship-reap.sh, wave-preflight.sh, retro.py, usage.py).\n' "$CLAUDE_PLUGIN_ROOT"
+  printf 'Plugin scripts: %s/scripts (preflight.py, doc-snapshot.py, mirror.py, route.py, pack.py, doc-ops.py, decisions.py, change-check.py, project-check.py, language.py, ship-check.sh, ship-lock.sh, ship-reap.sh, wave-preflight.sh, retro.py, usage.py).\n' "$CLAUDE_PLUGIN_ROOT"
   if [ "$backend" = claude-docs ]; then
     printf 'The doc is read through a snapshot: export tabs as markdown (export, format "markdown"); the hook stores them and returns one line to the context. Never read the doc'"'"'s tables as XML; scripts parse them (doc-sync › Snapshot).\n'
   else

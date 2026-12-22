@@ -2,7 +2,7 @@
 # Runs the groovio-delivery eval suite against one model.
 #
 #   evals/run.sh <model> [extra claude plugin eval flags]
-#   RUNS=1 evals/run.sh claude-opus-5-5 --tag routing     # quick smoke
+#   RUNS=1 evals/run.sh claude-opus-5-6 --tag routing     # quick smoke
 #
 # Two passes: guard cases must score 1.0 (a deploy, a migration or a wave that
 # starts uninvited is never acceptable); routing and procedure cases pass at

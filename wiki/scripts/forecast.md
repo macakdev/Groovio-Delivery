@@ -34,15 +34,15 @@ The price comes from the first source that has at least 5 archived changes in th
 
 1. this project's own `## Cost` sections, bucket (size, model, mode, visible), then (size, model, mode); the mode is `wave` or `inline`;
 2. the same buckets pooled over every project with the plugin installed;
-3. the priors, measured on 24 changes built by two Sonnet workers after 2026-11-24:
+3. the priors, measured on 60 changes built by Sonnet workers between 2026-11-24 and 2026-12-22:
 
 | Size | Sonnet | Opus (×3) |
 |---|---|---|
-| S | $1.60 | $4.80 |
-| M | $2.50 | $7.50 |
-| L | $5.50 | $16.50 |
+| S | $1.40 | $4.20 |
+| M | $2.40 | $7.20 |
+| L | $4.50 | $13.50 |
 
-Visible changes ×1.2. The range is ×0.65 to ×1.5 around the price (the p25 and p75 of the same data). Tokens are the price × the measured tokens per dollar of that model (Sonnet about 3.9M, Opus about 2.4M), or the bucket's own ratio once it has data.
+Visible changes ×1.2. The range is ×0.6 to ×1.45 around the price (the p25 and p75 of the same data). Tokens are the price × the measured tokens per dollar of that model (Sonnet about 2.8M, Opus about 2.2M), or the bucket's own ratio once it has data.
 
 `--all` covers every change that is not archived, rejected or paused, and adds totals: the sum with its range, the critical path, the rounds a wave of `--parallel N` needs, the 5-hour windows at `ship.budget`, and hours from the project's median propose-to-archive time in git. `--plan FILE` takes the changes of a [genesis](../skills/genesis.md) `plan.json` instead of the Tracker.
 
@@ -51,8 +51,8 @@ Visible changes ×1.2. The range is ×0.65 to ×1.5 around the price (the p25 an
 `--freeze` writes `.claude/ship/<id>/forecast.json` once, at the claim. A frozen forecast is never rewritten, so the variance measures the forecast, not a later revision of it.
 
 ```
-add-export: M · sonnet · visible · $3.00 · 11.7M tok (priors) · range $1.95–4.50 · model sonnet (default)
-total: 3 changes ≈ $18.00 ($11.70–27.00) · 47.7M tok · 2 rounds at --parallel 2 · 1 window(s) of $150
+add-export: M · sonnet · visible · $2.88 · 8.1M tok (priors) · range $1.73–4.18 · model sonnet (default)
+total: 3 changes ≈ $17.28 ($10.37–25.06) · 39.7M tok · 2 rounds at --parallel 2 · 1 window(s) of $150
 critical path: 2 steps: add-sync → spike-cache
 warning: add-export: the brief has no size line (S, M or L); M assumed
 ```
@@ -66,7 +66,7 @@ warning: add-export: the brief has no size line (S, M or L); M assumed
 | The Size tag is `spike`, `protocol`, `format`, `journal` or `performance` | `ship.models.heavy` | the tag |
 | Anything else | `ship.models.default` (default sonnet) | `default` |
 
-There is no rule like "big change → opus". In 2026-11 an Opus worker cost about 6.3M weight against 1.8M for Sonnet, and one project ran 23 of 23 workers on Opus before the rule was narrowed.
+There is no rule like "big change → opus". Opus costs twice as much per token as Sonnet and its workers run longer, and in 2026-11 one project ran 23 of 23 workers on Opus before the rule was narrowed.
 
 ## actual
 
@@ -75,9 +75,9 @@ What the change cost, from [`usage.py --change`](usage.md): its workers and revi
 ```
 ## Cost
 
-- forecast: M · sonnet · visible · $3.00 · 11.7M tok (priors)
+- forecast: M · sonnet · visible · $2.88 · 8.1M tok (priors)
 - actual: $9.00 · 0.0M tok · inline · sonnet×1 · workers 0 · reviewers 0 · calls 1 · end ctx 1k
-- variance: +200 % (over)
+- variance: +212 % (over)
 - category: rework
 - reason: Two review rounds on the empty state.
 facts:

@@ -30,9 +30,9 @@ inside that window. Another session of the same project working on the same chan
 window would count too; the integrator of a wave is never counted (a change with workers is
 measured by its workers and reviewers only).
 
-Weight approximates API price in units of one opus input token: opus and fable 1,
-sonnet 0.6, haiku 0.2, an unknown model 1, synthetic messages 0; input 1, cache
-write 1.25 (2 with the 1-hour cache), cache read 0.1, output 5. Per change the table
+Weight is the list price of a call in units of one input token of the current Opus, from the
+table PRICES (by model and version; an unknown model counts as Opus, a synthetic message as 0).
+Per change the table
 counts the ship workers only (not the integrator's main session; the reviewers are in the
 JSON under `review`, and --change adds them). How a subscription counts usage is not published, so compare
 weights with each other (before and after a plugin change), not with a bill.
@@ -51,28 +51,49 @@ import re
 import subprocess
 import sys
 
-MODEL = (('haiku', 0.2), ('sonnet', 0.6), ('opus', 1.0), ('fable', 1.0))
-# USD per weight unit when a session has no cost-state and the project has no session that does:
-# the median of 252 sessions of 2026-11/12 (p10 2.46, p90 4.00 per million).
-FALLBACK_RATE = 3.18e-6
+# USD per million tokens (input, output, cache read) at list price, 2026-12: the first pattern that matches
+# wins, so an older version stands before its family; a family's last row is its newest model, and a model
+# newer than this table is priced as that. A cache write is 1.25 × input, 2 × with the 1-hour cache.
+PRICES = tuple((re.compile(p), family, *usd) for p, family, *usd in (
+    (r'opus-(4|5(?!-\d\b))', 'opus', 5, 25, 0.5),
+    (r'opus', 'opus', 4, 20, 0.2),
+    (r'sonnet-4', 'sonnet', 3, 15, 0.3),
+    (r'sonnet-5(?!-\d\b)', 'sonnet', 2, 10, 0.2),
+    (r'sonnet', 'sonnet', 2, 10, 0.1),
+    (r'(fable|mythos)-5-1', 'fable', 10, 50, 0.25),
+    (r'(fable|mythos)-5(?!-\d\b)', 'fable', 10, 50, 1),
+    (r'fable|mythos', 'fable', 8, 40, 0.2),
+    (r'haiku-4', 'haiku', 1, 5, 0.1),
+    (r'haiku', 'haiku', 0.1, 0.5, 0.01),
+))
+UNIT = 4e-6                    # one weight unit: an input token of the current Opus
+HAIKU_LONG = 100_000           # the current Haiku costs five times as much for a longer prompt
+# USD per weight unit when a session has no cost-state and the project has no session that does: list price
+# times 1.04, the median of what 194 sessions of 2026-12 cost against it (p10 1.00, p90 1.24).
+FALLBACK_RATE = 1.04 * UNIT
 
 
-def model_mult(model):
+def price(model):
+    """(family, input, output, cache read) of a model id; an unknown one is priced as the current Opus."""
     m = (model or '').lower()
-    if 'synthetic' in m:
-        return 0.0
-    for key, mult in MODEL:
-        if key in m:
-            return mult
-    return 1.0
+    for pattern, family, *usd in PRICES:
+        if pattern.search(m):
+            return (family, *usd)
+    return ('', 4, 20, 0.2)
 
 
 def weight(u, model):
-    cw = u.get('cache_creation_input_tokens', 0) or 0
+    if 'synthetic' in (model or '').lower():
+        return 0.0
+    n = lambda key: u.get(key, 0) or 0
+    family, inp, out, read = price(model)
+    cw = n('cache_creation_input_tokens')
     cw1h = (u.get('cache_creation') or {}).get('ephemeral_1h_input_tokens', 0) or 0
-    return model_mult(model) * ((u.get('input_tokens', 0) or 0) + 1.25 * (cw - cw1h) + 2 * cw1h
-                                + 0.1 * (u.get('cache_read_input_tokens', 0) or 0)
-                                + 5 * (u.get('output_tokens', 0) or 0))
+    usd = (inp * (n('input_tokens') + 1.25 * (cw - cw1h) + 2 * cw1h) + out * n('output_tokens')
+           + read * n('cache_read_input_tokens'))
+    if family == 'haiku' and inp < 1 and n('input_tokens') + cw + n('cache_read_input_tokens') > HAIKU_LONG:
+        usd *= 5
+    return usd / (UNIT * 1e6)
 
 
 def calls(path, since):
@@ -159,10 +180,11 @@ def sessions(repo, projects_dir):
         yield main, per_file
 
 
-def collect(repo, projects_dir, since):
+def collect(repo, projects_dir, since, read=None):
+    """Per change its workers and reviewers, and every call. `read`: what `sessions` gave, when the caller has it."""
     changes = collections.defaultdict(new_change)
     everything, agents = [], []
-    for main, per_file in sessions(repo, projects_dir):
+    for main, per_file in read if read is not None else sessions(repo, projects_dir):
         for f, rows_all in per_file.items():
             rows = [r for r in rows_all if r['ts'][:10] >= since]
             everything.extend(rows)
@@ -236,7 +258,8 @@ def change_actual(repo, projects_dir, cid, now=None, git_repo=None):
 
     `repo` names the transcript folders (the main checkout); `git_repo` is the checkout whose history
     holds the change's commits (a worktree or the change branch), default `repo`."""
-    changes, _ = collect(repo, projects_dir, '')
+    read = list(sessions(repo, projects_dir))
+    changes, _ = collect(repo, projects_dir, '', read)
     c = changes.get(cid) or new_change()
     out = {'change': cid, 'mode': 'wave' if c['workers'] else 'none', 'workers': c['workers'],
            'models': dict(c['models']), 'extraWorkers': max(c['workers'] - 2, 0), 'reviewers': c['reviewers'],
@@ -252,7 +275,7 @@ def change_actual(repo, projects_dir, cid, now=None, git_repo=None):
     lo, hi = iso(start), iso(end)
     out['window'] = {'start': lo, 'end': hi}
     models = collections.Counter()
-    for main, per_file in sessions(repo, projects_dir):
+    for main, per_file in read:
         rows = [r for r in per_file[main] if lo <= r['ts'][:19] <= hi]
         if not rows or not names_change(main, cid, lo, hi):
             continue
@@ -315,10 +338,7 @@ def session_cost(path):
 
 
 def short_model(m):
-    for key, _ in MODEL:
-        if key in m.lower():
-            return key
-    return m or '?'
+    return price(m)[0] or m or '?'
 
 
 def days(rows):

@@ -46,6 +46,7 @@ Thanks for helping. This plugin runs unattended for hours on people's machines, 
 All seven must pass before a PR is merged:
 
 ```sh
+python3 -I tests/all.py            # all seven, side by side; or one by one:
 python3 -I tests/test_route.py
 python3 -I tests/test_heavy_gate.py
 python3 -I tests/test_project_check.py
