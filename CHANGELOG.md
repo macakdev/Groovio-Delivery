@@ -2,6 +2,17 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.1.2 — 2026-12-22
+
+**Fix: the scripts find the doc's tabs again.** Since 2026-12-22 the Claude Docs connector names a Markdown export `<doc title> – <tab name>.md` instead of `<tab name>.md`. The snapshot hook stored that as the tab's name, so `doc-ops.py`, `mirror.py` and `pack.py` reported tabs as missing (`tab "design" is not in the snapshot`), a new export did not help, and `stamp` could write the bad name into the committed state file.
+
+- **The title is removed only on evidence.** The export says neither the title nor the tab's name on its own (checked on a real response), and a tab's own name may contain ` – `. So the title is what stands before a tab's name in the state file, or before a known tab label no other tab uses; once known, it is removed from every tab, also from a renamed one. Until some export shows the title, a tab with an unknown name keeps it as it came, and is corrected by the next export that does.
+- **Bad names heal by themselves:** every read of the snapshot corrects them, the next export rewrites the meta file, and `stamp` corrects the state file, also for tabs that are not in the snapshot. `want`, `preflight.py` and `language.py guess` read the state file's names the same way.
+- The meta file keeps the exported name as `export` when it differs from the tab's name.
+- `doc-snapshot.py ingest` stores a tab under the id the result carries (`data.tab`), no longer under its name.
+
+A Markdown doc is not affected.
+
 ## 1.1.1 — 2026-12-17
 
 **`/genesis`: the product doc and the architecture decisions come before the plan and the code.** Until now genesis wrote the doc only in its last steps, after the skeleton, the plan and the forecast. During the whole run Product, Requirements, Architecture and Decisions were empty tabs with `Nothing yet.`, the decisions lived only in `draft.md` in the run folder outside git, and nothing closed the architect's `proposed` decisions before the planner cut the phase on them.

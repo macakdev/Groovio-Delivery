@@ -199,8 +199,67 @@ def backend(doc):
 
 # ---- the doc snapshot (written by doc-snapshot.py) ---------------------------------------------------
 
+TITLE_SEP = ' – '  # the connector names an export `<doc title> – <tab name>.md` (since 2026-12-22; before: `<tab name>.md`)
+
+
+def state_tabs(repo):
+    """{tab id: {'name', 'rev', …}} as the sync state file has them; {} without one."""
+    try:
+        with open(doc_state_path(repo), encoding='utf-8') as f:
+            return json.load(f).get('tabs') or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def strip_title(raw, state, labels):
+    """{tab id: tab name} from names that may carry the doc's title in front.
+
+    `raw`: {tab id: name as exported}; `state`: {tab id: name in the state file}; `labels`: the known tab labels.
+    An export does not say what the title is, and a tab's own name may contain the separator, so nothing is cut
+    blindly: a title is what stands before a tab's known name, or before a label no other tab goes by. Once
+    known, it is cut from every tab, also from a renamed one. The title most tabs agree on goes first, then the
+    shortest. Without such evidence a name stays as it came."""
+    names = dict(state, **raw)
+    votes = {}
+    for key, name in names.items():
+        known = [state[key]] if state.get(key) and name.endswith(TITLE_SEP + state[key]) else [
+            x for x in labels if name.endswith(TITLE_SEP + x)
+            and not any(k != key and x in (names[k], state.get(k)) for k in names)]
+        if known:
+            title = name[:-len(TITLE_SEP + max(known, key=len))]
+            votes[title] = votes.get(title, 0) + 1
+    titles = sorted(votes, key=lambda t: (-votes[t], len(t)))
+    return {key: next((name[len(t + TITLE_SEP):] for t in titles if name.startswith(t + TITLE_SEP)), name)
+            for key, name in names.items()}
+
+
+def tab_names(repo, exported=None):
+    """{tab id: tab name} for every tab in the snapshot and the state file, without the doc's title.
+    `exported`: {tab id: name} of an export that is not stored yet."""
+    state = {k: t['name'] for k, t in state_tabs(repo).items() if t.get('name')}
+    raw = {k: e.get('export') or e.get('name') or k for k, e in _stored_tabs(repo)['tabs'].items()}
+    raw.update(exported or {})
+    names = dict(state, **raw)
+    if markdown_dir(repo) or not any(TITLE_SEP in n for n in names.values()):
+        return names
+    v = vocab(repo)
+    labels = {f for k in {**(v.en.get('tabs') or {}), **(v.data.get('tabs') or {})} for f in v.forms('tabs', k)}
+    return strip_title(raw, state, labels)
+
+
 def snapshot_index(repo):
-    """{'doc': id, 'tabs': {tab id: entry}} from the per-tab `<tab id>.meta.json` files.
+    """{'doc': id, 'tabs': {tab id: entry}} of the stored exports, each under its tab's own name (tab_names),
+    also when its meta file was written with the doc's title in it."""
+    out = _stored_tabs(repo)
+    if out['tabs']:
+        names = tab_names(repo)
+        for key, e in out['tabs'].items():
+            e['name'] = names[key]
+    return out
+
+
+def _stored_tabs(repo):
+    """The per-tab `<tab id>.meta.json` files as written.
 
     One meta file per tab and no shared index: the tabs are exported in parallel, so several hooks write at
     the same moment, and a shared file would lose entries."""

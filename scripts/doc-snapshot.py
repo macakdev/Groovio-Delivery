@@ -27,6 +27,7 @@ hook finds the project in $CLAUDE_PROJECT_DIR, else the hook input's `cwd`, else
 
 Files: <git common dir>/groovio/doc/<tab id>.md, <tab id>.meta.json and seen/<tab id>.md
   meta: {"id": "<tab id>", "doc": "<doc id>", "name": "Tracker", "rev": 61, "bytes": 3660, "at": "<ISO>", "file": "<tab id>.md"}
+  plus "export": the name as the connector gave it, when that has the doc's title in front ("App – Tracker")
 
 The hook acts only in a project whose CLAUDE.md names the exported doc as its
 `Product doc:`; any other export passes through untouched. It never writes to
@@ -109,13 +110,17 @@ def save(repo, result, tab_id, same_doc=False):
     except ValueError:
         return None
     os.makedirs(d, exist_ok=True)
-    name = re.sub(r'\.md$', '', data.get('name') or tab_id or 'tab')
-    key = tab_id or name
+    tab_id = tab_id or data.get('tab')
+    raw = re.sub(r'\.md$', '', data.get('name') or tab_id or 'tab')
+    key = tab_id or raw
+    name = lib.tab_names(repo, {key: raw})[key]
     fname = re.sub(r'[^A-Za-z0-9._-]', '_', key) + '.md'
     with open(os.path.join(d, fname), 'wb') as f:
         f.write(body)
     entry = {'name': name, 'rev': result.get('rev'), 'bytes': len(body),
              'at': datetime.now(timezone.utc).astimezone().isoformat(timespec='seconds'), 'file': fname}
+    if name != raw:
+        entry['export'] = raw  # kept: the title is worked out from all tabs, and later exports can correct it
     # One meta file per tab: parallel exports mean parallel hooks, and a shared index would lose entries.
     meta = os.path.join(d, fname[:-3] + '.meta.json')
     tmp = f'{meta}.{os.getpid()}.tmp'
@@ -228,6 +233,11 @@ def stamp(repo, pushed, revs):
         if e.get('rev') is not None and e['rev'] >= (cur.get('rev') or 0):
             cur['rev'] = e['rev']
         by_name[name] = cur
+    if not lib.markdown_dir(repo):
+        names = lib.tab_names(repo)
+        for key, cur in (state.get('tabs') or {}).items():  # a tab that is not in the snapshot may have a bad name too
+            if cur.get('name'):
+                cur['name'] = names.get(key, cur['name'])
     for item in revs or []:
         name, _, n = item.partition('=')
         if name in by_name and n.isdigit():
@@ -298,12 +308,8 @@ def main():
                 print(f"{r['name']}\t{r['id'] or '(no file yet)'}\tnothing to export (Markdown doc)")
         return 0
     if a.cmd == 'want':
-        state = {}
-        try:
-            with open(lib.doc_state_path(a.repo), encoding='utf-8') as f:
-                state = {v.get('name'): k for k, v in (json.load(f).get('tabs') or {}).items()}
-        except (OSError, ValueError):
-            pass
+        labels = lib.tab_names(a.repo)
+        state = {labels.get(k): k for k in lib.state_tabs(a.repo)}
         v = lib.vocab(a.repo)
         names = [next((f for f in v.forms('tabs', k) if f in tabs or f in state), v.tab(k)) for k in WANTED]
         rows = [{'name': n, 'id': (tabs.get(n) or {}).get('id') or state.get(n), 'rev': (tabs.get(n) or {}).get('rev')}

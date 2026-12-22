@@ -80,11 +80,8 @@ def guess(repo):
     """Which locale's tab labels the doc's tab names match best (for /upgrade of a project without ship.lang)."""
     top = lib.top(repo) or repo
     names = set(lib.snapshot_tabs(top))
-    try:
-        with open(lib.doc_state_path(top), encoding='utf-8') as f:
-            names |= {t.get('name') for t in (json.load(f).get('tabs') or {}).values() if t.get('name')}
-    except (OSError, ValueError):
-        pass
+    if lib.state_tabs(top):
+        names |= set(lib.tab_names(top).values())
     if not names:
         print('unknown: no tab names (no snapshot, no Markdown doc, no tabs in the state file)')
         return 1

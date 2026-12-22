@@ -167,9 +167,10 @@ def collect(repo, allow_old_schema=False):
                 if any(f and f != os.path.relpath(state_path, top) and not (folder and f.startswith(folder))
                        for f in files):
                     unsynced += 1
+        names = lib.tab_names(top)
         out['state'] = {'path': state_path, 'schema': state.get('schema', 1), 'pulledAt': state.get('pulledAt'),
                         'pushedCommit': pushed, 'unsynced': unsynced,
-                        'tabs': {v.get('name'): {'id': k, 'node': v.get('node')} for k, v in (state.get('tabs') or {}).items()}}
+                        'tabs': {names.get(k): {'id': k, 'node': v.get('node')} for k, v in (state.get('tabs') or {}).items()}}
     except (OSError, ValueError):
         out['state'] = None
 

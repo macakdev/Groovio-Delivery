@@ -59,6 +59,9 @@ The [`doc-snapshot.py`](doc-snapshot.md) hook stores each exported tab of a Clau
 | Function | Returns |
 |---|---|
 | `snapshot_index(repo)` | `{'doc': id, 'tabs': {tab id: entry}}` from the meta files. Entries whose `.md` file is gone are skipped. |
+| `state_tabs(repo)` | `{tab id: {'name', 'rev', …}}` as the state file has them, `{}` without one. |
+| `tab_names(repo)` | `{tab id: tab name}` for every tab in the snapshot and the state file, without the doc's title an export's name starts with. |
+| `strip_title(raw, state, labels)` | The rule behind `tab_names`: works out the title from the tabs whose name is known and removes it from all of them. |
 | `snapshot_tabs(repo)` | Tab name → entry (`id`, `name`, `rev`, `bytes`, `at`, `file`, `path`). When a name is stored twice, the newest `rev` wins. For a Markdown doc the files in the repo are the snapshot (`markdown_tabs`). |
 | `markdown_tabs(repo, folder)` | One entry per `.md` file of the folder (recursively, `README.md` skipped). `id` is the path relative to the repo; `rev` is the file's modification time. |
 | `tab_name(filename)` | `03-Requirements.md` → `Requirements`, `05.2-Tracker.md` → `Tracker`. A leading number only orders the files. |

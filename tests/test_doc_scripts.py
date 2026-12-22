@@ -290,6 +290,109 @@ class Snapshot(Project):
         self.assertIn('+| `add-themes` | themes | R-007 | – | pozastavené', out)
 
 
+class TitledExports(Project):
+    """Since 2026-12-22 the connector names an export `<doc title> – <tab name>.md`."""
+    T = 'app.dev – '
+
+    def state(self, **tabs):
+        self.write('.claude/doc-state.json', json.dumps(
+            {'schema': 2, 'tabs': {k.replace('_', '-'): {'name': n, 'rev': 1} for k, n in tabs.items()}}))
+
+    def names(self):
+        return {e['id']: n for n, e in lib.snapshot_tabs(self.repo).items()}
+
+    def meta(self, tab_id):
+        return json.loads(slurp(self.repo, '.git', 'groovio', 'doc', tab_id + '.meta.json'))
+
+    def stamped(self):
+        rc, _, err = run('doc-snapshot.py', 'stamp', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        return {k: t['name'] for k, t in json.loads(slurp(self.repo, '.claude', 'doc-state.json'))['tabs'].items()}
+
+    def test_with_and_without_the_title_the_name_is_the_same(self):
+        for name in ('Tracker', self.T + 'Tracker'):
+            rc, out, _ = self.hook('t-tracker', name, TRACKER)
+            self.assertIn('Tab \\"Tracker\\" rev 5', out)
+            self.assertEqual(self.meta('t-tracker')['name'], 'Tracker')
+            self.assertEqual(self.stamped(), {'t-tracker': 'Tracker'})
+
+    def test_a_tab_not_in_the_state_file(self):
+        self.hook('t-diz', self.T + 'Dizajn', DIZAJN)            # a label of the project's language
+        self.hook('t-copy', self.T + 'Copy', '# Copy\n')         # no label: the title is known from the other tab
+        self.assertEqual(self.names(), {'t-diz': 'Dizajn', 't-copy': 'Copy'})
+        self.assertEqual(self.stamped(), {'t-tracker': 'Tracker', 't-diz': 'Dizajn', 't-copy': 'Copy'})
+
+    def test_order_of_exports_does_not_matter(self):
+        self.hook('t-copy', self.T + 'Copy', '# Copy\n')         # nothing tells the title yet
+        self.assertEqual(self.names(), {'t-copy': self.T + 'Copy'})
+        self.hook('t-tracker', self.T + 'Tracker', TRACKER)
+        self.assertEqual(self.names(), {'t-copy': 'Copy', 't-tracker': 'Tracker'})
+
+    def test_a_tab_whose_own_name_has_the_separator(self):
+        self.state(t_tracker='Tracker', t_old='Nápady – Tracker')
+        for title in ('', self.T):
+            self.hook('t-old', title + 'Nápady – Tracker', '# N\n')
+            self.hook('t-new', title + 'Trh – Copy', '# T\n')
+            self.hook('t-tracker', title + 'Tracker', TRACKER)
+            want = {'t-old': 'Nápady – Tracker', 't-new': 'Trh – Copy', 't-tracker': 'Tracker'}
+            self.assertEqual(self.names(), want)
+            self.assertEqual(self.stamped(), want)
+
+    def test_a_renamed_tab(self):
+        self.state(t_tracker='Tracker', t_mapa='Mapa', t_diz='Dizajn', t_copy='Copy')
+        self.hook('t-tracker', self.T + 'Tracker', TRACKER)
+        self.hook('t-mapa', self.T + 'Mapa', MAPA)
+        self.hook('t-copy', self.T + 'Texty', '# Texty\n')
+        self.hook('t-diz', self.T + 'Nový – Dizajn', DIZAJN)     # ends with the old name
+        want = {'t-tracker': 'Tracker', 't-mapa': 'Mapa', 't-copy': 'Texty', 't-diz': 'Nový – Dizajn'}
+        self.assertEqual(self.names(), want)
+        self.assertEqual(self.stamped(), want)
+
+    def test_a_renamed_doc(self):
+        self.state(t_tracker='Tracker', t_copy='Copy')
+        self.hook('t-tracker', self.T + 'Tracker', TRACKER)
+        self.hook('t-copy', 'Nová – app – Copy', '# Copy\n')
+        self.assertEqual(self.names(), {'t-tracker': 'Tracker', 't-copy': 'Copy'})
+
+    def test_bad_names_already_stored_heal(self):
+        self.snapshot()
+        for tab_id in ('t-diz', 't-mapa'):                       # as 1.1.1 wrote them
+            m = self.meta(tab_id)
+            self.write(f'.git/groovio/doc/{tab_id}.meta.json', json.dumps(dict(m, name=self.T + m['name'])))
+        self.state(t_tracker='Tracker', t_diz=self.T + 'Dizajn', t_copy=self.T + 'Copy')  # t-copy: not in the snapshot
+        self.assertEqual((self.names()['t-diz'], self.names()['t-mapa']), ('Dizajn', 'Mapa'))
+        rc, out, _ = run('preflight.py', '--repo', self.repo, env=dict(self.env, GROOVIO_OPENSPEC='/usr/bin/true'))
+        self.assertEqual(sorted(json.loads(out)['state']['tabs']), ['Copy', 'Dizajn', 'Tracker'])
+        state = self.stamped()
+        self.assertEqual((state['t-diz'], state['t-mapa'], state['t-copy']), ('Dizajn', 'Mapa', 'Copy'))
+        self.hook('t-diz', self.T + 'Dizajn', DIZAJN, rev=6)
+        self.assertEqual(self.meta('t-diz')['name'], 'Dizajn')
+
+    def test_want_finds_the_id_behind_a_bad_name_in_the_state_file(self):
+        self.state(t_diz=self.T + 'Dizajn')
+        out = run('doc-snapshot.py', 'want', '--json', '--repo', self.repo)[1]
+        self.assertEqual({r['name']: r['id'] for r in json.loads(out)}['Dizajn'], 't-diz')
+
+    def test_ingest_stores_under_the_tab_id_of_the_result(self):
+        result = export_result(self.T + 'Dizajn', DIZAJN)
+        result['data']['tab'] = 't-diz'
+        rc, out, err = run('doc-snapshot.py', 'ingest', '--repo', self.repo, stdin=json.dumps(result))
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.names(), {'t-diz': 'Dizajn'})
+
+    def test_the_scripts_find_the_tabs(self):
+        plain = self.hook
+        self.hook = lambda tab_id, name, body: plain(tab_id, self.T + name, body)
+        self.snapshot()
+        rc, out, err = run('mirror.py', '--repo', self.repo, '--print')
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(len(json.loads(out)['changes']), 4)
+        rc, out, err = run('pack.py', 'add-export', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        rc, out, err = run('doc-ops.py', 'row', 'design', 'board', 'board=Export.New', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+
+
 class Stamp(Project):
     def test_stamp_updates_and_creates_the_state_file(self):
         self.snapshot()

@@ -8,7 +8,7 @@
 | Called by | The PostToolUse hook in [`hooks/hooks.json`](../hooks.md) (matcher `mcp__.*Docs__export`, command `doc-snapshot.py hook`). The commands: [`doc-sync`](../skills/doc-sync.md) › Snapshot (`want`), [`ship-change`](../skills/ship-change.md), [`route`](../skills/route.md), [`doc-pull`](../skills/doc-pull.md) (`want`, `diff`, `stamp`, `mark`), [`doc-push`](../skills/doc-push.md) (`stamp --pushed HEAD`), [`init`](../skills/init.md) (`stamp --pushed HEAD`). |
 | Reads | The hook input on stdin, the project's `CLAUDE.md` (`Product doc:`), the snapshot folder, `.claude/doc-state.json` |
 | Writes | `<git common dir>/groovio/doc/<tab id>.md` and `<tab id>.meta.json` (hook, `ingest`), `<git common dir>/groovio/doc/seen/` (`mark`), the state file (`stamp`). Never the doc. |
-| Tests | [`tests/test_doc_scripts.py`](../../tests/test_doc_scripts.py) (`Snapshot`, `Stamp`, `MarkdownEnglish`) |
+| Tests | [`tests/test_doc_scripts.py`](../../tests/test_doc_scripts.py) (`Snapshot`, `TitledExports`, `Stamp`, `MarkdownEnglish`) |
 | Source | [`scripts/doc-snapshot.py`](../../scripts/doc-snapshot.py) |
 
 ## Usage
@@ -29,7 +29,7 @@ Every command except `hook` also takes `--repo DIR` (default: `$CLAUDE_PROJECT_D
 | Command | What it does |
 |---|---|
 | `hook` | The PostToolUse hook. Reads the hook JSON on stdin, stores the export, replaces the tool output. |
-| `ingest [FILE ...]` | Stores export results kept in files, or one result on stdin. |
+| `ingest [FILE ...]` | Stores export results kept in files, or one result on stdin, under the tab id in the result. |
 | `want` | The tabs delivery reads on every run, in the project's labels, with their tab ids when known (from the snapshot or the state file). For a Markdown doc: "nothing to export (Markdown doc)". |
 | `status` | What is stored: tab, rev, bytes, when. |
 | `path <tab>` | The stored file of one tab, by name or id. |
@@ -47,6 +47,7 @@ The tabs `want` lists are Map, Requirements, Decisions, Design, Protocol, Tracke
 - It acts only on an export with `format: "markdown"`.
 - It finds the export result in whatever shape the tool result has: a dict, an MCP content array, or JSON inside a string. A result too large to be inlined arrives as a sentence "saved to `<file>`"; the hook reads the export from that file.
 - It stores the tab only when the exported doc is the one the project's `CLAUDE.md` names as `Product doc:` (by the request's container id, or by the ids in the result). Any other export passes through untouched.
+- It stores the tab under its own name. The connector names an export `<doc title> – <tab name>.md` (since 2026-12-22); the title is removed when a tab's name in the state file or a known tab label shows what it is, never at the first ` – `, which may belong to the tab's name. The exported name stays in the meta file as `export`. A name stored with the title is corrected on every read, and in the state file by `stamp`.
 - It writes one meta file per tab, never a shared index: tabs are exported in parallel, so several hooks run at once.
 - It replaces the tool output (`updatedMCPToolOutput`) with one line, so a whole tab costs the context about 300 characters.
 
@@ -67,6 +68,8 @@ A meta file:
 ```json
 {"name": "Tracker", "rev": 61, "bytes": 3660, "at": "2026-11-04T10:11:40+01:00", "file": "<tab id>.md", "id": "<tab id>", "doc": "<doc id>"}
 ```
+
+It also has `"export": "App – Tracker"` when the connector put the doc's title in front of the name.
 
 `want` (Claude Doc), one tab per line: name, tab id (`?` when unknown: one read of the doc gives the tab list), revision.
 
