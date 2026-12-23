@@ -9,7 +9,7 @@ argument-hint: "<Screen.State | IN-NNN | change-id | text> [--variants N] | ahea
 
 The design half of "draw 3 variants → I pick → ship it", as one procedure, so the design gate stops happening in the middle of a build. Arguments: `$ARGUMENTS`. Writes only to the canvas named by `Design canvas:` in `CLAUDE.md` and to the product doc (Design, Decisions, Inbox). Never touches the repo's code (a Markdown doc's folder is the doc, not code); implementing the chosen design is `/ship-change` or a quick fix.
 
-**Language and labels.** The names of tabs, columns, values, canvas pages and brief lines below are the English labels. The project's doc and canvas use the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`, canvas pages under `vocab.canvas`): read and write those. Speak to the user in that language; write the doc, the board titles and the notes in it.
+**Language and labels.** Labels below, canvas pages included, are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`, `vocab.canvas`). Speak to the user in that language; write the doc, the board titles and the notes in it.
 
 ## Rules that are never broken
 

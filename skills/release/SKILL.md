@@ -9,7 +9,7 @@ argument-hint: "[--site-only] [--notes-only] [<note for the Journal row>]"
 
 For "you can deploy" („môžeš deploy“). Arguments: `$ARGUMENTS` (empty when started from the user's words: "site only" („len stránku“) = `--site-only`, anything said about the release = the note). The user asking for it authorizes this one release — the publishing part of the gate that otherwise covers it (the project's "outside the repo" gate) — and nothing beyond it: no new signing setup, no pushing of git branches, no other environment.
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read and write those. Speak to the user in that language; write the doc in it.
+**Language and labels.** Labels below are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; write the doc in it.
 
 Everything project-specific comes from `ship.release` in `openspec/config.yaml`:
 

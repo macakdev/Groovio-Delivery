@@ -9,7 +9,7 @@ argument-hint: "[--dry-run]"
 
 Brings what changed in the product doc since the last pull into view. The bundled `doc-sync` skill holds the rules (Snapshot, Markdown doc, Inbox kinds, Writing); this skill is its CLI side. Arguments: `$ARGUMENTS`. With `--dry-run` nothing is written to the doc, the repo or the state file; the snapshot and the mirror are caches and are refreshed.
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read and write those. Speak to the user in that language; write the doc and the report in it.
+**Language and labels.** Labels below are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; write the doc and the report in it.
 
 ## Preflight — stop on anything missing
 

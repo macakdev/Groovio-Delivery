@@ -9,7 +9,7 @@ argument-hint: "<what to fix, screenshot welcome> [--no-tests]"
 
 For "no spec needed", "just fix it" („netreba spec“, „rovno oprav“, „len to fixni“). Arguments: `$ARGUMENTS` (empty when started from the user's words: the fix is what the message and screenshots describe; "don't run the tests" („testy nepúšťaj“) = `--no-tests`). Several small things in one message are several fixes, one commit each.
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read those. Speak to the user in that language; commit messages stay in English.
+**Language and labels.** Labels below are the English ones; read the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; commit messages stay in English.
 
 ## When it is not a fix
 

@@ -37,15 +37,7 @@ A tab is exported again whenever its content matters and may have changed: at th
 
 ## Markdown doc — the doc is a folder in the repo
 
-`Product doc: product/` (any folder): one file per tab, named by its label with an ordering prefix (`00-Map.md`, `05.2-Tracker.md`; `project-docs` › Languages and backends). There is no connector, no hook, no revision guard and no comment threads.
-
-- **Reading:** the files ARE the snapshot. Every step that says "export the tabs" means nothing here: `doc-snapshot.py want` says "nothing to export (Markdown doc)", and `mirror.py`, `pack.py`, `doc-snapshot.py diff` and `doc-ops.py` read the files as they stand in the checkout. Read or grep a tab with `doc-snapshot.py path <Tab>` or by its file name. Read the files in the main checkout on `ship.base`; a worktree holds the doc as of its branch point.
-- **Writing:** `doc-ops.py cell|row` writes the cell or the row straight into the file and prints `applied: true` (`applied: false`, exit 3: the cell already holds that value). Prose, lists and new sections (a criterion's words, a ticked criterion `- [x]`, a new AD with its reasoning, a brief, a Knowledge line) are ordinary edits of the file. No `ifRev`, no re-export before a write: the script reads the file at the moment it writes.
-- **Committing:** doc changes are ordinary git changes, committed only by the main thread (the integrator in a wave) on `ship.base`: a lane's writes and the state file in one commit (`chore: doc-pull`, `chore: doc-push <change-ids>`, or together with the archive commit of the change they describe). Workers and reviewers never edit the doc folder. A file of the doc that held uncommitted edits of the user before a lane wrote it is committed with them; the lane says so in its report.
-- **Pull:** what changed since the last pull is `doc-snapshot.py diff` (the files against the copies `mark` kept) and, for who and when, `git log --format='%h %ad %s' --date=short <pushedCommit>..HEAD -- <folder>` and `git status --short -- <folder>` (edits not yet committed). Then `mirror.py`.
-- **Push:** the same steps as for a Claude Doc, with `doc-ops.py` writing the files and the edits above for prose; at the end one commit of the doc folder and the state file. The reconcile and the archive moves are edits of the files: rows cut from `00-Map.md` / `05.2-Tracker.md` and pasted into `00.1-Inbox archive.md` / `05.4-Tracker archive.md` (created with their heading and header when missing), in the same commit.
-- **Commits that only change the doc folder** (and the state file) are the doc's own edits, never product work without a change-id.
-- **Boards:** with a `Design canvas:` line everything about the canvas holds as written. Without one, a board is an image file referenced from Design › Screens (`File` column); `/design` needs a canvas and says so.
+With `backend: markdown` (`Product doc: product/`, any folder, one file per tab) read `references/markdown-doc.md` before the first step of a lane: what replaces the export, the write and the revision, who commits the doc and when, and what differs at each step of the pull, `/ship-change`, a wave and the push. The files are the snapshot; there is no connector and no hook; only the main thread writes and commits the folder, on `ship.base`.
 
 ## Mirror — `<git common dir>/groovio/tracker.json`
 

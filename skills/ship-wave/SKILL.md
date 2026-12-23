@@ -9,7 +9,7 @@ argument-hint: "[--parallel N] [--until-empty] [--dry-run] [<change-id> ...]"
 
 Arguments: `$ARGUMENTS`. Load the bundled `ship` skill first and follow its Integrator section; this skill only sets its inputs (from the user's words when the arguments are empty: "those two" (sk „tie dve“) = the router's wave; "everything", "all", "all in parallel" (sk „všetko“, „všetky“, „paralelne všetky“) = `--until-empty` with N = `ship.parallel`: words never raise N). The user asking for it authorizes, for every change of the wave, what `/ship-change` authorizes for one: claiming it in the doc, planning artifacts, code, local commits on its branch, archive and a local fast-forward merge. It never pushes.
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read and write those. Speak to the user in that language; write the doc and the OpenSpec artifacts in it (the workers get it as `lang:` in their prompt).
+**Language and labels.** Labels below are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; write the doc and the OpenSpec artifacts in it (the workers get it as `lang:` in their prompt).
 
 | Argument | Effect |
 |---|---|

@@ -529,6 +529,7 @@ class MirrorAndPack(Project):
         self.assertEqual(o['stops'], [])
         self.assertIn('older than', o['openspec']['problem'])  # /usr/bin/true prints no version
         self.assertEqual((o['lang'], o['backend']), ('sk', 'claude-docs'))  # ship.plugin 0.8.0, no ship.lang
+        self.assertNotIn('backendRules', o)
         self.assertEqual(o['vocab']['tabs']['briefs'], 'Zadania')
         self.assertEqual(o['vocab']['values']['tracker_state']['archived'], 'archivované')
 
@@ -852,6 +853,8 @@ class MarkdownEnglish(unittest.TestCase):
         rc, out, _ = run('preflight.py', '--repo', self.repo, env=dict(os.environ, GROOVIO_OPENSPEC='/usr/bin/true'))
         o = json.loads(out)
         self.assertEqual((o['lang'], o['backend'], o['stops']), ('en', 'markdown', []))
+        self.assertTrue(o['backendRules'].endswith('doc-sync/references/markdown-doc.md'))
+        self.assertTrue(os.path.isfile(o['backendRules']))
         self.assertEqual(o['vocab']['tabs']['briefs'], 'Briefs')
 
     def test_want_needs_no_export(self):

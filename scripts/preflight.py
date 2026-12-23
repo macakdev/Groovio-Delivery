@@ -16,7 +16,8 @@ Keys of the output:
   hints     setup that weakens quality (no ship.ui with boards drawn, no rules, no ci_task, ...); never a stop
   lang      the project's language (`ship.lang`); the user is spoken to in it and the doc is written in it
   vocab     the labels of the doc in that language (tabs, columns, values, brief lines, sections, terms)
-  backend   `claude-docs` (Product doc: is a claude.ai URL) or `markdown` (a folder in the repo)
+  backend   `claude-docs` (Product doc: is a claude.ai URL) or `markdown` (a folder in the repo; `backendRules` is then the
+            file that says what differs, step by step: the lane reads it before going on)
   doc, canvas, ship (the parsed block), plugin, openspec, git, state, snapshot, mirror, workers
 
 Exit: 0 no stops, 1 stops. Standard library only.
@@ -111,6 +112,8 @@ def collect(repo, allow_old_schema=False):
     v = lib.vocab(top)
     out['lang'] = v.lang
     out['backend'] = lib.backend(links.get('doc'))
+    if out['backend'] == 'markdown':
+        out['backendRules'] = os.path.join(ROOT, 'skills', 'doc-sync', 'references', 'markdown-doc.md')
     out['vocab'] = {g: {k: v.label(g, k) for k in v.en.get(g, {})}
                     for g in ('tabs', 'sections', 'canvas', 'columns', 'brief', 'header', 'terms')}
     out['vocab']['values'] = {g: {k: v.value(g, k) for k in keys} for g, keys in v.en.get('values', {}).items()}
@@ -208,7 +211,8 @@ def text(o):
     for s in o['stops']:
         lines.append('STOP: ' + s)
     lines.append(f"lang: {o['lang']} (speak to the user and write the doc in it; labels: preflight.py without --text, key vocab)")
-    lines.append(f"backend: {o['backend']}")
+    rules = o.get('backendRules')
+    lines.append(f"backend: {o['backend']}" + (f' (read {rules} before the next step: what differs with it)' if rules else ''))
     if o['openspec'].get('problem'):
         lines.append('openspec: ' + o['openspec']['problem'] + ' (a stop for ship-change and ship-wave)')
     for s in o['outdated']:

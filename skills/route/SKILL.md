@@ -9,7 +9,7 @@ argument-hint: "[--parallel N] [<change-id>]"
 
 Answers "what's next?" („čo ďalej?“) without building anything. Arguments: `$ARGUMENTS`. Writes nothing to the doc, the canvas or git; it only rebuilds the mirror (`"$(git rev-parse --git-common-dir)/groovio/tracker.json"`, a cache inside the git directory) when it is stale.
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read those. Speak to the user in that language; the router already prints its report in it.
+**Language and labels.** Labels below are the English ones; read the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; the router already prints its report in it.
 
 ## Steps
 

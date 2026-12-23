@@ -65,6 +65,7 @@ JSON keys:
 | `lang` | The project's language (`ship.lang`). The user is spoken to in it and the doc is written in it. |
 | `vocab` | The doc's labels in that language: `tabs`, `sections`, `canvas`, `columns`, `brief`, `header`, `terms`, `values`. |
 | `backend` | `claude-docs` or `markdown`. |
+| `backendRules` | With `markdown` only: the path of `doc-sync`'s `references/markdown-doc.md`, which the lane reads before going on. |
 | `repo`, `doc`, `canvas`, `ship`, `plugin` | The checkout, the doc and canvas links, the parsed `ship:` block, the plugin's version and folder. |
 | `git` | `branch`, `base`, `onBase`, `dirty` (first 20), `dirtyCount`, `openChanges`, `archived` (count). |
 | `state` | From the state file: `path`, `schema`, `pulledAt`, `pushedCommit`, `unsynced`, `tabs` (name → id and node). `null` when there is none. |
@@ -76,7 +77,7 @@ With `--text`:
 
 ```text
 lang: en (speak to the user and write the doc in it; labels: preflight.py without --text, key vocab)
-backend: markdown
+backend: markdown (read <plugin>/skills/doc-sync/references/markdown-doc.md before the next step: what differs with it)
 git: main, clean, open changes: add-export
 doc: schema 2, unsynced commits: 0
 snapshot: Briefs rev 1793000000 (3 min), Tracker rev 1793000000 (3 min)

@@ -9,7 +9,7 @@
 | Starts on its own | Yes. Claude loads it in a project with `Product doc:` whenever the doc and the repo meet: a feature to capture, the quiet pull before the first behaviour change of a session, a quick fix, a chat edit that needs code. |
 | Reads | The product doc (through the snapshot), the router mirror |
 | Writes | When capturing a feature: a requirement, a brief, a Tracker row, an Inbox row and any decision, in the doc. Otherwise the writes belong to the lane that loaded it. |
-| Source | [`skills/doc-sync/SKILL.md`](../../skills/doc-sync/SKILL.md), [`skills/doc-sync/references/docs-ops.md`](../../skills/doc-sync/references/docs-ops.md) |
+| Source | [`skills/doc-sync/SKILL.md`](../../skills/doc-sync/SKILL.md), [`skills/doc-sync/references/docs-ops.md`](../../skills/doc-sync/references/docs-ops.md), [`skills/doc-sync/references/markdown-doc.md`](../../skills/doc-sync/references/markdown-doc.md) |
 
 ## When to use it
 
@@ -106,6 +106,10 @@ Board: Sidebar.Cards
 - **Markdown doc:** none of it applies, except the Artifact tool section when the project has a Design canvas. [`design`](design.md) follows that section on either backend: read the canvas right before every publish, merge, never force.
 
 The sheet holds two rules every lane keeps: never `force`, never `allowDetach`. When you edited a block since it was read, your edit wins and the lane redoes its write from what stands.
+
+## The Markdown sheet: `references/markdown-doc.md`
+
+[`references/markdown-doc.md`](../../skills/doc-sync/references/markdown-doc.md) is its counterpart for a doc kept as a folder in the repo. `/ship-change`, a wave and the push are written for a Claude Doc; this file says what happens instead at each of their steps: what is read, what `doc-ops.py` writes, which commit the doc's files go into. [`preflight.py`](../scripts/preflight.md) names the file when it finds a Markdown doc, so a lane reads it at its start, and a project with a Claude Doc never pays for it.
 
 ## Related
 

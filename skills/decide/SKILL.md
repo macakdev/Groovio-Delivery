@@ -9,7 +9,7 @@ argument-hint: "[IN-NNN | AD-NN | change-id ...] [--list]"
 
 Arguments: `$ARGUMENTS` (ids to go through: Inbox rows, ADs, or change-ids for whatever blocks them; none = everything that waits; `--list` = only print them).
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read and write those. Speak to the user in that language; write the doc and the OpenSpec artifacts in it.
+**Language and labels.** Labels below are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; write the doc and the OpenSpec artifacts in it.
 
 ## Steps
 

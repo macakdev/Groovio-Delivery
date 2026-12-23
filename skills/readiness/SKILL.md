@@ -9,7 +9,7 @@ argument-hint: "[<change-id> …] [--parallel N] [--dry-run]"
 
 Arguments: `$ARGUMENTS` (change-ids to audit; none = every change the router could start). The goal: after this sitting, `/ship-wave` runs the ready changes to the end with no question to the user, except what must never be decided for them, and the user knows up front what it will cost. Every question of the wave is asked here, once, instead of in the middle of the night.
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read and write those. Speak to the user in that language; write the doc in it. Script output is English: it is for you.
+**Language and labels.** Labels below are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; write the doc in it. Script output is English: it is for you.
 
 The user asking for it authorizes writing the answers into the doc (briefs, decisions, Inbox rows, Tracker cost cells and the cost columns) and, with a Markdown doc, one commit of those files on the base. It builds nothing, creates no OpenSpec change and never pushes. `--dry-run`: steps 1–3, print the report, write nothing.
 

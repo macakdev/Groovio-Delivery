@@ -9,7 +9,7 @@ argument-hint: "[IN-NNN ...] [--list] [--install]"
 
 The user's half of quality: what only they can see. Arguments: `$ARGUMENTS` (Inbox ids; none = every open `verify` row; `--list` = only print them; `--install` = only put the current build where the user can try it).
 
-**Language and labels.** The names of tabs, columns, values and brief lines below are the English labels. The project's doc uses the labels of its language (`ship.lang`, listed by `preflight.py` under `vocab`): read and write those. Speak to the user in that language; write the doc in it.
+**Language and labels.** Labels below are the English ones; read and write the project's (`ship.lang`, `preflight.py` → `vocab`). Speak to the user in that language; write the doc in it.
 
 A change reaches this queue only when the user agreed, before it was built, to verify it after archive (`doc-sync` › Verification levels). Nothing here is decided for the user, and a row is closed only on their word.
 
