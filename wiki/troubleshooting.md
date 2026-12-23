@@ -9,6 +9,7 @@
 | `STOP:` … `Product doc` | `CLAUDE.md` has no `Product doc:` line: the project is not set up | `/groovio-delivery:init` |
 | `ship: required keys missing: …` | `base`, `branch`, `ci` or `doc_state` is missing from the `ship:` block | Add them ([Configuration](configuration.md)) or run `upgrade` |
 | `outdated:` lines at session start or before a lane | The project's config or the installed plugin is behind | `/groovio-delivery:upgrade`; restart the session after a plugin update |
+| `notice:` lines at session start | A newer version exists, or the config was written by an older one and misses nothing | Nothing now; `/groovio-delivery:upgrade` when it suits |
 | A lane says the Inbox has no `Kind` column | An old Claude Doc, before schema 2 | `/groovio-delivery:doc-migrate` (only you start it) |
 | The OpenSpec CLI is missing or too old | Lanes that write changes stop | `npm install -g @fission-ai/openspec` (2.0 or newer) |
 | A new skill or hook behaviour does not show | Skills and hooks load at session start | Restart the session |
@@ -18,7 +19,7 @@
 | You see | Meaning | Do |
 |---|---|---|
 | A Claude Doc export comes back as base64 | The snapshot hook is not running: an old session or hooks switched off | Restart the session. The lane falls back to small reads. |
-| `warning:` lines from `mirror.py` | A table in the doc is malformed, e.g. a `Depends on` cell that is not a change-id | Fix the Tracker row |
+| `warning:` lines from `mirror.py` | A table in the doc is malformed, e.g. a `Depends on` cell that is not a change-id, or a Status written in words of its own: the router then leaves the change out | Fix the row it names; a status takes one of the labels, the reason goes into the brief |
 | Graph error in the router | `Depends on` names a change that is neither in the Tracker nor archived | Fix the Tracker row |
 | `doc-ops.py` exit 2 (Markdown doc) | The tab, row or column is not where the script looks: a renamed file, a broken table | Fix the file name or the table |
 | `doc-ops.py` exit 3 (Markdown doc) | The cell already holds that value | Nothing |

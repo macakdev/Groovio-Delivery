@@ -29,8 +29,8 @@ A folder with neither a `Product doc:` line in `CLAUDE.md` nor a `ship:` block i
 
 | Check | Finding |
 |---|---|
-| plugin | The plugin running here is older than the version its marketplace offers. The fix names the `claude plugin` commands, then a new session and `/upgrade`. |
-| config | `ship.plugin` is missing, or its major.minor is older than the running plugin. A patch release asks no config change. |
+| plugin | The plugin running here is older than the version its marketplace offers. The fix names the `claude plugin` commands, then a new session and `/upgrade`. A `notice`: no lane stops on it. |
+| config | `ship.plugin` is missing, or its major.minor is older than `CONFIG_SINCE`, the last version that asked a project to change something (1.0). Older than the running plugin but not than that is a `notice`: nothing has to change. A patch release is not mentioned. |
 | key | A `ship:` key in `DEPRECATED` (keys a version removed or renamed). Empty in this version. |
 | lang | `ship.lang` is not set. |
 | doc | The state file (`ship.doc_state`, default `.claude/doc-state.json`) has a schema other than 2. This one is `blocking`: it stops the lanes that write the doc until [`/doc-migrate`](../skills/doc-migrate.md) runs. `route`, `doc-pull` and the quiet `doc-push` go on ([`preflight.py`](preflight.md) `--allow-old-schema`). |
@@ -39,7 +39,7 @@ A folder with neither a `Product doc:` line in `CLAUDE.md` nor a `ship:` block i
 
 It reads the `ship:` block with the shared parser of [`groovio_lib.py`](groovio_lib.md): comments, quoted values and any indentation are read as YAML.
 
-A version that removes or renames a `ship:` key adds it to `DEPRECATED` and to the [`upgrade`](../skills/upgrade.md) skill's steps ([CONTRIBUTING.md](../../CONTRIBUTING.md)).
+A version that removes or renames a `ship:` key adds it to `DEPRECATED`, raises `CONFIG_SINCE` to itself and adds the change to the [`upgrade`](../skills/upgrade.md) skill's steps ([CONTRIBUTING.md](../../CONTRIBUTING.md)). A test holds the two together.
 
 ## Output
 
@@ -47,6 +47,7 @@ A version that removes or renames a `ship:` key adds it to `DEPRECATED` and to t
 
 ```text
 outdated: the project config is for 0.9.0, the plugin is 1.0.1 — /groovio-delivery:upgrade
+notice: the project config is for 1.1.0, the plugin is 1.3.0; nothing has to change — /groovio-delivery:upgrade offers the new optional keys, when it suits
 outdated: ship.lang is not set (the language of the doc and of the conversation) — /groovio-delivery:upgrade
 blocking: the product doc is on schema 1, the plugin writes schema 2 — the user runs /groovio-delivery:doc-migrate --dry-run, then for real
 ```
@@ -55,7 +56,7 @@ blocking: the product doc is on schema 1, the plugin writes schema 2 — the use
 
 | Code | Meaning |
 |---|---|
-| 0 | Up to date, or not a project of this plugin. |
+| 0 | Up to date or only notices, or not a project of this plugin. |
 | 1 | Outdated. |
 | 2 | Outdated, and a finding blocks doc writes. With `--all`: the worst code of all projects. |
 

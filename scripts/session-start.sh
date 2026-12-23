@@ -50,7 +50,8 @@ printf 'The project has a product doc: %s (%s). The doc-sync skill applies, auto
 # .gitignore lines, competing skills): printed first, offered an upgrade; lanes that
 # write stop on it in their preflight (skill upgrade), the quiet doc-push excepted.
 if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
-  stale=$(python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/project-check.py" --repo "$dir" 2>/dev/null)
+  found=$(python3 -I "$CLAUDE_PLUGIN_ROOT/scripts/project-check.py" --repo "$dir" 2>/dev/null)
+  stale=$(printf '%s\n' "$found" | grep -v '^notice:')
   if [ -n "$stale" ]; then
     printf 'THE PROJECT IS OUTDATED against the plugin:\n%s\nTell the user in your first answer. Lanes that change something stop and ask before it is fixed.\n' "$stale"
     case $stale in
@@ -60,6 +61,7 @@ if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
       *blocking:*) printf 'Only the user migrates a doc on an old schema: /groovio-delivery:doc-migrate --dry-run, then for real.\n' ;;
     esac
   fi
+  printf '%s\n' "$found" | sed -n 's/^notice:.*/&. No lane stops on this./p'
 fi
 
 printf 'Unsynced product commits: %s.\n' "$n"

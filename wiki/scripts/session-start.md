@@ -24,7 +24,7 @@ It has no options. The project is `$CLAUDE_PROJECT_DIR`, else the input's `cwd`,
 It prints nothing at all when the project's `CLAUDE.md` has no `Product doc:` line. Otherwise, in this order:
 
 1. **The doc:** its link or folder and the backend (`claude-docs` for an `http(s)://` link, else `markdown`).
-2. With `$CLAUDE_PLUGIN_ROOT` set and [`project-check.py`](project-check.md) printing anything: **THE PROJECT IS OUTDATED**, its lines, and the instruction to say so in the first answer. An `outdated:` line adds the offer of `/groovio-delivery:upgrade`; a `blocking:` line adds that only you migrate an old doc (`/groovio-delivery:doc-migrate`).
+2. With `$CLAUDE_PLUGIN_ROOT` set, what [`project-check.py`](project-check.md) prints. Only `notice:` lines: the lines, and that no lane stops on them. An `outdated:` or `blocking:` line: **THE PROJECT IS OUTDATED**, its lines, and the instruction to say so in the first answer. An `outdated:` line adds the offer of `/groovio-delivery:upgrade`; a `blocking:` line adds that only you migrate an old doc (`/groovio-delivery:doc-migrate`).
 3. **Unsynced product commits:** commits since `pushedCommit` (no merges) that change something besides the state file (`ship.doc_state`, default `.claude/doc-state.json`) and, for a Markdown doc, the doc folder. Those are `/doc-pull` and `/doc-push` themselves. Without a valid `pushedCommit` the count is `unknown`.
 4. With `$CLAUDE_PLUGIN_ROOT` set: **the project's language** (`language.py lang`), **where the plugin's scripts are**, and how the doc is read (through a snapshot for a Claude Doc, as files for a Markdown doc).
 5. When [`heavy-gate.py --pattern`](heavy-gate.md) finds a `ship.heavy`: that heavy commands run only in a check slot, and the wrapped form.

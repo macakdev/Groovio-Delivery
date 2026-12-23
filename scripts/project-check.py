@@ -5,9 +5,10 @@
     project-check.py --all             every project that has this plugin installed (installed_plugins.json)
 
 Checks, in order:
-  - plugin   the plugin running here is older than the one its marketplace offers;
+  - plugin   the plugin running here is older than the one its marketplace offers (a notice);
   - config   `ship.plugin` in openspec/config.yaml (the version the project's config was last upgraded to) is
-             missing or older than the plugin running here in major.minor (a patch release asks no config change);
+             missing, or older than CONFIG_SINCE, the last version that asked a project to change something. Older
+             than the plugin running here, but not than that: a notice;
   - key      a `ship:` key this plugin no longer reads (DEPRECATED below);
   - lang     `ship.lang` is not set;
   - doc      the sync state file (`ship.doc_state`) is not on the schema this plugin writes (blocks the lanes that
@@ -15,8 +16,9 @@ Checks, in order:
   - ignore   a .gitignore line the plugin needs is missing;
   - skill    a project skill or command with the name of a plugin skill (it competes for the same sentences).
 
-Output: `outdated: <what> — <how to fix>` or `blocking: …` per finding, nothing when up to date.
-Exit: 0 up to date (or not a project of this plugin), 1 outdated, 2 outdated and blocking doc writes.
+Output: `outdated: <what> — <how to fix>` or `blocking: …` per finding, `notice: …` for what no lane has
+to stop on, nothing when up to date.
+Exit: 0 up to date or only notices (or not a project of this plugin), 1 outdated, 2 outdated and blocking doc writes.
 Read-only; stdlib only.
 """
 import argparse
@@ -32,7 +34,11 @@ import groovio_lib as lib  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC_SCHEMA = 2
 IGNORE = ('.claude/.doc-push-pending', '.claude/worktrees/', '.claude/ship/')
-# ship: keys a version removed or renamed: key → what to do instead. Empty while nothing is deprecated.
+# The last version that asked something of a project (a required key, a .gitignore line, a doc change). Raise it only
+# with such a version: the lanes of every project below it stop until /upgrade.
+CONFIG_SINCE = '1.0'
+# ship: keys a version removed or renamed: key → (that version, what to do instead). Empty while nothing is
+# deprecated. CONFIG_SINCE must not be older than any of these versions (tested).
 DEPRECATED = {}
 
 
@@ -84,7 +90,7 @@ def check(repo):
 
     mkt, available = offered()
     if available and version(available) > version(running):
-        findings.append(('outdated', f'plugin {name} {running}, {available} is available',
+        findings.append(('notice', f'plugin {name} {running}, {available} is available',
                          f'claude plugin marketplace update {mkt} and claude plugin update {name}@{mkt} --scope project '
                          f'in the project, then a new session and /{name}:upgrade'))
 
@@ -93,10 +99,13 @@ def check(repo):
         if not re.match(r'[0-9][0-9.]*', plugin):
             findings.append(('outdated', 'the project config has no ship.plugin (the version it was last brought up '
                              'to)', f'/{name}:upgrade'))
-        elif version(plugin)[:2] < version(running)[:2]:  # a patch release asks no config change
+        elif version(plugin)[:2] < version(CONFIG_SINCE)[:2]:
             findings.append(('outdated', f'the project config is for {plugin}, the plugin is {running}',
                              f'/{name}:upgrade'))
-        for key, instead in DEPRECATED.items():
+        elif version(plugin)[:2] < version(running)[:2]:  # a patch release is not even worth a notice
+            findings.append(('notice', f'the project config is for {plugin}, the plugin is {running}; nothing has to '
+                             'change', f'/{name}:upgrade offers the new optional keys, when it suits'))
+        for key, (_, instead) in DEPRECATED.items():
             if re.search(rf'^\s*{re.escape(key)}:', block, re.M):
                 findings.append(('outdated', f'ship.{key} is no longer used', instead))
         if not ship.get('lang'):
@@ -139,7 +148,7 @@ def report(repo, label=None):
         print(f'{(label + ": ") if label else ""}{level}: {what} — {fix}')
     if any(level == 'blocking' for level, _, _ in findings):
         return 2
-    return 1 if findings else 0
+    return 1 if any(level == 'outdated' for level, _, _ in findings) else 0
 
 
 def main():
@@ -163,7 +172,7 @@ def main():
                     continue
                 label = f'{os.path.basename(path)} ({row.get("version", "?")})'
                 rc = report(path, label)
-                if rc == 0:
+                if rc == 0 and not check(path):
                     print(f'{label}: up to date')
                 worst = max(worst, rc)
         return worst

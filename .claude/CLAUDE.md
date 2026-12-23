@@ -60,7 +60,7 @@ A plugin change is finished only when every place below agrees with it. Skip a s
 2. **Version.** `.claude-plugin/plugin.json` `version`, the version badge in README and the `plugin:` line of the README `ship:` example bumped; `python3 -I evals/build.py` rerun.
 3. **Docs.** A CHANGELOG entry (what and why, with numbers when it came from a real run); README tables and the `ship:` example updated for new keys, scripts or hooks; the wiki page of every skill, agent or script whose behaviour, arguments or output changed (`wiki/<section>/<name>.md`), plus `wiki/configuration.md` for a key and `wiki/hooks.md` for a hook. `tests/test_wiki.py` catches a missing page, not a stale one.
 4. **Locales.** Every new label or `ui` line exists in every `locale/*.json`.
-5. **Projects.** A version that removes or renames a `ship:` key adds it to `DEPRECATED` in `scripts/project-check.py` and to the `upgrade` skill's steps.
+5. **Projects.** A version that removes or renames a `ship:` key adds it to `DEPRECATED` in `scripts/project-check.py`; one that asks anything of a project raises `CONFIG_SINCE` there. Both go into the `upgrade` skill's steps.
 6. **Sessions.** Skills and hooks load at session start: say that running sessions need a restart.
 
 When `docs/owner/CLAUDE.md` exists (the maintainer's checkout), follow it too.

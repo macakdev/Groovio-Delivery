@@ -1,4 +1,5 @@
 """Tests for scripts/project-check.py. Run: python3 -I tests/test_project_check.py"""
+import importlib.util
 import json
 import os
 import subprocess
@@ -8,6 +9,9 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHECK = os.path.join(ROOT, 'scripts', 'project-check.py')
+spec = importlib.util.spec_from_file_location('project_check', CHECK)
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
 RUNNING = json.load(open(os.path.join(ROOT, '.claude-plugin', 'plugin.json')))['version']
 NAME = json.load(open(os.path.join(ROOT, '.claude-plugin', 'plugin.json')))['name']
 
@@ -70,8 +74,8 @@ class ProjectCheck(unittest.TestCase):
     def test_newer_plugin_offered(self):
         self.marketplace('99.0.0')
         rc, out = self.run_check()
-        self.assertEqual(rc, 1)
-        self.assertIn(f'plugin {NAME} {RUNNING}, 99.0.0 is available', out)
+        self.assertEqual(rc, 0)  # an offer, not a reason to stop a lane
+        self.assertIn(f'notice: plugin {NAME} {RUNNING}, 99.0.0 is available', out)
         self.assertIn(f'claude plugin update {NAME}@m --scope project', out)
 
     def test_same_plugin_offered_is_fine(self):
@@ -89,6 +93,20 @@ class ProjectCheck(unittest.TestCase):
         rc, out = self.run_check()
         self.assertEqual(rc, 1)
         self.assertIn(f'is for 0.0.1, the plugin is {RUNNING}', out)
+
+    def test_config_that_misses_nothing_is_a_notice(self):
+        self.config(f'  plugin: {check.CONFIG_SINCE}.0\n')
+        rc, out = self.run_check()
+        self.assertEqual(rc, 0)
+        self.assertTrue(out.startswith('notice: the project config is for'), out)
+        self.assertNotIn('outdated:', out)
+
+    def test_config_since_covers_every_deprecated_key(self):
+        since = check.version(check.CONFIG_SINCE)[:2]
+        self.assertLessEqual(since, check.version(RUNNING)[:2])
+        for key, (gone, instead) in check.DEPRECATED.items():
+            self.assertGreaterEqual(since, check.version(gone)[:2], key)
+            self.assertTrue(instead, key)
 
     def test_config_of_an_older_patch_is_fine(self):
         major, minor = RUNNING.split('.')[:2]

@@ -36,7 +36,9 @@ The environment variable `GROOVIO_OPENSPEC` names the `openspec` executable when
 
 **Not a stop for every lane:** `openspec.problem` is set when the `openspec` CLI is not found or is older than 2.0. Only the lanes that write OpenSpec artifacts (`ship-change`, `ship-wave`) stop on it.
 
-**Outdated:** every line of [`project-check.py`](project-check.md). The lanes that write stop and offer [`/upgrade`](../skills/upgrade.md); read-only lanes print the lines and go on.
+**Outdated:** the `outdated:` and `blocking:` lines of [`project-check.py`](project-check.md). The lanes that write stop and offer [`/upgrade`](../skills/upgrade.md); read-only lanes print the lines and go on.
+
+**Notices:** its `notice:` lines (a newer plugin version, a config that misses nothing). No lane stops on them.
 
 **Hints** (weak setup, never a stop):
 
@@ -58,6 +60,7 @@ JSON keys:
 | `stops` | The stops above. Empty means go. |
 | `openspec` | `{found, version, ok, problem}`. |
 | `outdated` | The project check's lines (`outdated: …`, `blocking: …`). |
+| `notices` | Its `notice:` lines. |
 | `hints` | The hints above. |
 | `lang` | The project's language (`ship.lang`). The user is spoken to in it and the doc is written in it. |
 | `vocab` | The doc's labels in that language: `tabs`, `sections`, `canvas`, `columns`, `brief`, `header`, `terms`, `values`. |

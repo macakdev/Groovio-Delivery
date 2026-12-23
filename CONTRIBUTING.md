@@ -66,8 +66,8 @@ A new script command gets a test in the matching file (most go into `tests/test_
 ## Versioning and the changelog
 
 - **Patch** (1.0.x): a fix, no config change.
-- **Minor** (1.x.0): new behaviour. Bumping it makes `project-check.py` ask existing projects to run `/upgrade`, so a minor release must say in the `upgrade` skill what a project needs.
-- A release that removes or renames a `ship:` key adds it to `DEPRECATED` in `scripts/project-check.py` and to the `upgrade` skill.
+- **Minor** (1.x.0): new behaviour. Existing projects see one `notice:` line and go on. A minor release that asks something of a project (a required key, a `.gitignore` line, a doc change) raises `CONFIG_SINCE` in `scripts/project-check.py` to itself, which stops the lanes until `/upgrade`, and says in the `upgrade` skill what a project needs.
+- A release that removes or renames a `ship:` key adds it to `DEPRECATED` in `scripts/project-check.py` (with its version, and `CONFIG_SINCE` raised) and to the `upgrade` skill.
 
 Bump `.claude-plugin/plugin.json`, the badge and the `plugin:` line of the README `ship:` example, rerun `python3 -I evals/build.py`, and add a `CHANGELOG.md` entry that says what changed and why, with numbers when the change came from a real run.
 

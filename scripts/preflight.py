@@ -12,6 +12,7 @@ Keys of the output:
             a doc on an old schema is not a stop: they work without the Inbox's Kind column
   openspec  {found, version, ok, problem}: `problem` stops the lanes that write OpenSpec artifacts
   outdated  the project check's lines (`outdated:` / `blocking:`), as lanes show them before asking
+  notices   its `notice:` lines (a newer version that asks nothing of the project): one line in the report, never a stop
   hints     setup that weakens quality (no ship.ui with boards drawn, no rules, no ci_task, ...); never a stop
   lang      the project's language (`ship.lang`); the user is spoken to in it and the doc is written in it
   vocab     the labels of the doc in that language (tabs, columns, values, brief lines, sections, terms)
@@ -134,7 +135,9 @@ def collect(repo, allow_old_schema=False):
         out['openspec']['problem'] = (f"openspec CLI {out['openspec']['version']} is older than "
                                       f"{'.'.join(map(str, OPENSPEC_MIN))}")
 
-    out['outdated'] = project_check(top)
+    found = project_check(top)
+    out['outdated'] = [line for line in found if not line.startswith('notice:')]
+    out['notices'] = [line for line in found if line.startswith('notice:')]
     # An old doc schema stops the lanes that need the Inbox's Kind column. Route, doc-pull and the quiet doc-push
     # (--allow-old-schema) work without it, so the user sees the state and no archived change is lost before
     # the migration.
@@ -211,6 +214,7 @@ def text(o):
     for s in o['outdated']:
         if not s.startswith('blocking:'):
             lines.append(s)
+    lines += o['notices']
     g = o['git']
     lines.append(f"git: {g['branch']}" + ('' if g['onBase'] else f" (base is {g['base']})")
                  + (f", {g['dirtyCount']} uncommitted changes" if g['dirtyCount'] else ', clean')
