@@ -43,5 +43,5 @@ The same steps as for a Claude Doc, with `doc-ops.py` writing the files and edit
 - **A fix's `Doc:` line (step 2):** edit that criterion's line in the Requirements file.
 - **Ticking criteria (step 5):** `- [ ]` → `- [x]` on the lines that end with the change-id.
 - **Archive moves (step 13)** and the reconcile: cut the rows from `00-Map.md` / `05.2-Tracker.md` and paste them into `00.1-Inbox archive.md` / `05.4-Tracker archive.md` (created with their heading, header and the table's header row when missing), in the same commit.
-- **State (step 15):** the state file and every doc file this push wrote, one commit, `chore: doc-push <change-ids>`.
+- **State (step 15):** `doc-snapshot.py stamp --pushed HEAD` without `--rev`, `mirror.py`, then the state file and every doc file this push wrote, one commit, `chore: doc-push <change-ids>`.
 - **Report (step 16):** also name the doc files that went into the commit with uncommitted edits of the user.

@@ -2,6 +2,37 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.3.0 — 2026-12-23
+
+**What an audit of the plugin on its own projects found.** Every change below answers something seen in real sessions, not an idea.
+
+**Fewer stops that ask for nothing**
+
+- **A newer version is a `notice`, not a stop.** `project-check.py` called a project outdated after every release, and each lane that writes stopped to offer `/upgrade`, also when the new version asked nothing of the project. Now only a missing key, a removed key or an old doc schema stops a lane. Of 13 projects, 9 were stopped before and none is now.
+- **A forecast is a range.** The `## Cost` section asked for a category and a reason beyond ±30 %, which is most changes. The forecast is now shown as a range, `## Cost` says whether the change landed inside it (47 of 85 archived changes in six projects do), and a reason is asked only above double or below half. The default of `ship.forecast.variance` is 100 instead of 30; a project that set its own value keeps it.
+
+**What the reviewer saw is no longer lost**
+
+- `change-check.py --notes` writes the reviewer's notes into `design.md` › `## Review notes` before the context pack is deleted. Only the notes that need the user reach the `review` row of the Inbox, which is now a few clauses instead of a paragraph.
+
+**Cost where it is spent**
+
+- `usage.py --roles` splits the price of a project's sessions into the main thread by lane, workers, reviewers and other agents, and gives the price of one archived change with its main thread. In seven of nine measured projects the main thread is more than half of the price, which the per-worker numbers never showed. `/delivery-retro` prints it.
+- Three optional keys for the main thread, off unless you set them: `ship.models.review`, `ship.models.integrator` and `ship.fresh_session`. They are for trying one at a time, with `--roles` before and after; there is no measured saving yet.
+
+**Hooks act on what a command does**
+
+- `ship-clean.sh` deletes the context pack of an archived change and nothing else: an open change, an unknown id or a path is refused. The integrator and `/doc-push` used `rm -rf`, which many projects rightly deny, and a denied call took the state stamp and the commit with it.
+- The marker for a doc push is set by a command that archives, no longer by one that only mentions `openspec archive`.
+- The worktree gate knows which change a worker builds: another change's worktree and pack are refused, and so are `git push`, `merge`, `rebase`, `openspec archive` and a redirect into the main checkout.
+- `mirror.py` names a state or an Inbox kind it does not know instead of passing over the row.
+
+**One file for the Markdown doc**
+
+- What differs with a doc kept as a folder is in `doc-sync/references/markdown-doc.md`, step by step, and `preflight.py` points to it. `ship`, `ship-change` and `doc-push` no longer carry both backends in every sentence.
+
+A project needs no change; `/upgrade` offers the new optional keys. Restart running sessions.
+
 ## 1.2.1 — 2026-12-23
 
 **Fix: the decision page opens at once on every machine.** Python's HTTP server looks up the name of its address when it starts. Where DNS does not answer that, the page came 30 seconds late: seen on GitHub's macOS runners, where the page's tests took 180 s instead of 6. The page needs no name, so it no longer asks.
