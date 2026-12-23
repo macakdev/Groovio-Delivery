@@ -55,6 +55,7 @@ import mimetypes
 import os
 import re
 import secrets
+import socketserver
 import subprocess
 import sys
 import threading
@@ -597,6 +598,13 @@ def handler(repo, run, page, html, images, token, finished):
     return Handler
 
 
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        """Without HTTPServer's lookup of the host's name: nothing uses it, and it takes 30 s where DNS does not answer."""
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def open_browser(url):
     try:
         if sys.platform == 'darwin':
@@ -638,8 +646,7 @@ def serve(repo, run, show, minutes):
         return template.replace('/*DATA*/null', json.dumps(data, ensure_ascii=False).replace('<', '\\u003c'), 1)
     token, finished = secrets.token_urlsafe(24), threading.Event()
     try:
-        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0),
-                                                 handler(repo, run, page, html, images, token, finished))
+        server = Server(('127.0.0.1', 0), handler(repo, run, page, html, images, token, finished))
     except OSError as e:
         return fail(f'cannot listen on 127.0.0.1 ({e}): ask in the chat', 4)
     threading.Thread(target=server.serve_forever, daemon=True).start()

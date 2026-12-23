@@ -1098,6 +1098,14 @@ class Decisions(unittest.TestCase):
                      'C: no recommended option', 'C: option b: flow must be a list', 'C: option b: image /etc/hosts is not an image'):
             self.assertIn('error: ' + line, out)
 
+    def test_server_start_asks_no_dns(self):
+        code = ('import socket, sys; sys.path.insert(0, sys.argv[1]); import decisions\n'
+                'def lookup(*a): raise SystemExit("looked up a name")\n'
+                'socket.getfqdn = socket.gethostbyaddr = lookup\n'
+                's = decisions.Server(("127.0.0.1", 0), None); print(s.server_name); s.server_close()')
+        r = subprocess.run([sys.executable, '-I', '-c', code, S], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, '127.0.0.1'), r.stderr)
+
     def test_no_page_in_a_remote_or_headless_session(self):
         r = self.collect('IN-001')['run']
         self.items(r, [{'id': 'IN-001', 'recommended': 'a', 'options': [{'title': 'x'}, {'title': 'y'}]}])

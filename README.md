@@ -9,7 +9,7 @@
 A [Claude Code](https://claude.com/claude-code) plugin that turns a living product doc into shipped, reviewed and merged changes.<br>
 It builds one change at a time or a whole wave of them in parallel git worktrees, and your laptop stays usable while it does.
 
-[![Version](https://img.shields.io/badge/version-1.2.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.1-blue)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](https://code.claude.com/docs)
 [![Built on OpenSpec](https://img.shields.io/badge/built%20on-OpenSpec-6b5bd2)](https://github.com/Fission-AI/OpenSpec)
@@ -254,7 +254,7 @@ ship:
   forecast:
     variance: 30                   # %, either way: beyond it a change's ## Cost names a category and a reason
   claude_md_budget: 12000          # bytes; CLAUDE.md never grows past it
-  plugin: 1.2.0                    # written by init and /upgrade
+  plugin: 1.2.1                    # written by init and /upgrade
 ```
 
 `CLAUDE.md` holds the doc link (`Product doc:` with a folder or a URL, and optionally `Design canvas:`). `.gitignore` gets `.claude/.doc-push-pending`, `.claude/worktrees/` and `.claude/ship/`. The router's mirror lives inside the git directory and never needs ignoring.

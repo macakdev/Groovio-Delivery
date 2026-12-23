@@ -2,6 +2,12 @@
 
 All notable changes to groovio-delivery. Versions follow [semantic versioning](https://semver.org); a minor version may ask `/upgrade` in a project (`ship.plugin`), a patch never does.
 
+## 1.2.1 — 2026-12-23
+
+**Fix: the decision page opens at once on every machine.** Python's HTTP server looks up the name of its address when it starts. Where DNS does not answer that, the page came 30 seconds late: seen on GitHub's macOS runners, where the page's tests took 180 s instead of 6. The page needs no name, so it no longer asks.
+
+A project needs no change.
+
 ## 1.2.0 — 2026-12-22
 
 **Decide everything on one page.** Decisions used to come as text, four at a time, in several rounds, and the proposed ADs and review rows only after another question. Now everything that waits on you is on one local page: you click A, B or C on each card, or write your own answer, and press OK once. The answers go straight to the session, which writes them into the doc and goes on.
