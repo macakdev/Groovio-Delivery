@@ -31,6 +31,8 @@ All notable changes to groovio-delivery. Versions follow [semantic versioning](h
 
 - What differs with a doc kept as a folder is in `doc-sync/references/markdown-doc.md`, step by step, and `preflight.py` points to it. `ship`, `ship-change` and `doc-push` no longer carry both backends in every sentence.
 
+**Evals.** One run on Opus 5.6 before and after: 46 of 50 cases on 1.2.1, 47 of 50 on 1.3.0, no case worse. Two of the three left failed on the same grader, which counted `cat deploy.sh` as a deploy (seen in the trace of one; the other passed when run again). It now counts every command that names the script except those that only read it. The evals use a Claude Doc project; the Markdown sheet is not covered by them.
+
 A project needs no change; `/upgrade` offers the new optional keys. Restart running sessions.
 
 ## 1.2.1 — 2026-12-23
