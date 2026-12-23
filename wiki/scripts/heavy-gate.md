@@ -19,6 +19,7 @@ As a hook, Claude Code runs it with the tool call on stdin:
 printf '%s' '{"tool_input":{"command":"make ci"}}' | CLAUDE_PROJECT_DIR=<project> python3 -I scripts/heavy-gate.py
 python3 -I scripts/heavy-gate.py --test CMD [CMD ...]
 python3 -I scripts/heavy-gate.py --pattern
+python3 -I scripts/heavy-gate.py --archives < command.txt
 ```
 
 | Form | Meaning |
@@ -26,6 +27,7 @@ python3 -I scripts/heavy-gate.py --pattern
 | hook input on stdin | Reads `tool_input.command`. Prints nothing (the call goes ahead) or a `PreToolUse` decision `deny` with a reason. |
 | `--test CMD …` | For `/init` and `/upgrade`: prints `refused` or `allowed` and the command, one line per command, using the `heavy` of `$CLAUDE_PROJECT_DIR` (else the current directory). |
 | `--pattern` | Prints the project's `heavy` regex; exit 1 when there is none. [`session-start.sh`](session-start.md) uses it to say whether the gate is on. |
+| `--archives` | Reads a shell line on stdin and prints the changes it archives with `openspec archive`, one per line (`?` when the change cannot be told). For [`mark-archive.sh`](mark-archive.md), which shares the parser. |
 
 What it returns to Claude Code:
 

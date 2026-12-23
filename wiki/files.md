@@ -53,5 +53,5 @@ The plugin reads, never writes:
 
 ## Cleaning up
 
-- After a wave integrates a change, the integrator stops what the worker left running ([`ship-reap.sh`](scripts/ship-reap.md)), then removes its worktree, its change branch and its `.claude/ship/<id>/`.
+- After a wave integrates a change, the integrator stops what the worker left running ([`ship-reap.sh`](scripts/ship-reap.md)), then removes its worktree, its change branch and, after the doc push, its `.claude/ship/<id>/` ([`ship-clean.sh`](scripts/ship-clean.md), which touches only archived changes).
 - The mirror and the snapshot are caches: deleting `<git common dir>/groovio/` loses nothing but the business-analysis runs; the next lane rebuilds the rest.

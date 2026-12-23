@@ -8,8 +8,8 @@ The doc hooks (SessionStart, the archive marker and the quiet push, the snapshot
 |---|---|---|---|
 | SessionStart | – | [`session-start.sh`](scripts/session-start.md) | Adds context: whether the project is behind the plugin (first), its language and doc backend, unsynced commits, decisions and verifications waiting on you, the router's first lines, where the plugin's scripts are, workers left running, a `CLAUDE.md` over its budget |
 | PreToolUse | Bash | [`heavy-gate.py`](scripts/heavy-gate.md) | Refuses a `ship.heavy` command outside a check slot and names the wrapped form |
-| PreToolUse | Edit, Write, MultiEdit, NotebookEdit, Bash | [`worktree-gate.py`](scripts/worktree-gate.md) | Inside a `ship-worker` only: refuses writes, `cd` and `git` outside `.claude/worktrees/` and `.claude/ship/` |
-| PostToolUse | Bash | [`mark-archive.sh`](scripts/mark-archive.md) | After a command with `openspec archive`, leaves `.claude/.doc-push-pending` |
+| PreToolUse | Edit, Write, MultiEdit, NotebookEdit, Bash | [`worktree-gate.py`](scripts/worktree-gate.md) | Inside a `ship-worker` only: refuses writes, `cd` and `git` outside its own worktree and pack, and the integrator's steps (`git push`, `merge`, `rebase`, `openspec archive`) |
+| PostToolUse | Bash | [`mark-archive.sh`](scripts/mark-archive.md) | After a command that archived a change of the project, leaves `.claude/.doc-push-pending` |
 | PostToolUse | the Claude Docs `export` tool | [`doc-snapshot.py`](scripts/doc-snapshot.md) `hook` | Claude Doc only: stores an exported tab as Markdown in the git common dir and returns one line instead of the tab |
 | Stop | – | [`stop-doc-push.sh`](scripts/stop-doc-push.md) | While a push is pending, keeps Claude going once to run a silent `/doc-push` |
 

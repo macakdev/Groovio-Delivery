@@ -46,14 +46,64 @@ run() { # script, project dir, json input
 }
 
 # --- mark-archive.sh
-rm -f "$proj/.claude/.doc-push-pending"
-run mark-archive.sh "$proj" '{"tool_input":{"command":"openspec archive add-x --yes"}}'
-check "archive leaves the marker" '[ -f "$proj/.claude/.doc-push-pending" ]'
-rm -f "$proj/.claude/.doc-push-pending"
-run mark-archive.sh "$proj" '{"tool_input":{"command":"make ci"}}'
-check "other commands leave no marker" '[ ! -f "$proj/.claude/.doc-push-pending" ]'
-run mark-archive.sh "$plain" '{"tool_input":{"command":"openspec archive add-x --yes"}}'
-check "no marker without a product doc" '[ ! -f "$plain/.claude/.doc-push-pending" ]'
+mkdir -p "$proj/openspec/changes/archive/2026-01-02-add-x" "$plain/openspec/changes/archive/2026-01-02-add-x"
+mkdir -p "$proj/.claude/worktrees/add-w/openspec/changes/archive/2026-01-02-add-w"
+marks() { # command, project: 0 when it leaves the marker
+  local rc
+  rm -f "$2/.claude/.doc-push-pending"
+  run mark-archive.sh "$2" "$(jq -n --arg c "$1" '{tool_input:{command:$c}}')"
+  [ -f "$2/.claude/.doc-push-pending" ]
+  rc=$?
+  rm -f "$2/.claude/.doc-push-pending"
+  return $rc
+}
+check "archive leaves the marker" 'marks "openspec archive add-x --yes" "$proj"'
+check "archive in a chain" 'marks "cd x && openspec validate add-x && npx -y openspec archive add-x --yes 2>&1 | tail -4" "$proj"'
+check "archive after a here-document" 'marks "git commit -F - <<'"'EOF'"'
+add-x: done
+EOF
+openspec archive add-x --yes" "$proj"'
+check "archive in a check slot" 'marks "ship-lock.sh run --shared -- bash -c '"'openspec archive add-x --yes'"'" "$proj"'
+check "archive in the change worktree" 'marks "openspec archive add-w --yes" "$proj"'
+check "archive of a variable" 'marks "for id in a b; do openspec archive \$id --yes; done" "$proj"'
+check "a failed archive leaves no marker" '! marks "openspec archive add-nothing --yes" "$proj"'
+check "the words in a commit message" '! marks "git commit -m \"after openspec archive add-x\"" "$proj"'
+check "the words in a here-document" '! marks "cat <<'"'EOF'"'
+openspec archive add-x
+EOF" "$proj"'
+check "the words in a search" '! marks "grep -rn '"'openspec archive'"' skills" "$proj"'
+check "other commands leave no marker" '! marks "make ci" "$proj"'
+check "no marker without a product doc" '! marks "openspec archive add-x --yes" "$plain"'
+rm -rf "$proj/openspec/changes" "$proj/.claude/worktrees" "$plain/openspec"
+
+# --- ship-clean.sh
+clean="$tmp/clean"
+mkdir -p "$clean/openspec/changes/archive/2026-01-02-add-done" "$clean/openspec/changes/archive/2026-01-03-re-add-done" \
+  "$clean/openspec/changes/add-open" "$clean/openspec/changes/archive/2026-01-02-add-wt" \
+  "$clean/openspec/changes/archive/2026-01-02-add-run" "$clean/openspec/changes/archive/2026-01-02-add-link" \
+  "$clean/openspec/changes/archive/2026-01-02-add-late"
+for d in "$clean"/openspec/changes/archive/* "$clean/openspec/changes/add-open"; do echo x > "$d/proposal.md"; done
+git -C "$clean" init -q -b main
+git -C "$clean" config user.email t@example.com
+git -C "$clean" config user.name Test
+git -C "$clean" add -A && git -C "$clean" commit -qm base
+for id in add-done add-open add-wt add-run add-late done; do mkdir -p "$clean/.claude/ship/$id" && echo x > "$clean/.claude/ship/$id/brief.md"; done
+mkdir -p "$clean/.claude/worktrees/add-wt" "$clean/openspec/changes/archive/2026-01-04-done" "$tmp/outside"
+echo keep > "$tmp/outside/file"
+ln -s "$tmp/outside" "$clean/.claude/ship/add-link"
+echo '{"status":"running"}' > "$clean/.claude/ship/add-run/report.json"
+sweep() { (cd "$clean" && "$root/scripts/ship-clean.sh" "$@"); }
+check "an open change keeps its pack" '! sweep add-open >/dev/null && [ -d "$clean/.claude/ship/add-open" ]'
+check "a change with a worktree keeps its pack" '! sweep add-wt >/dev/null && [ -d "$clean/.claude/ship/add-wt" ]'
+check "a running worker keeps its pack" '! sweep add-run >/dev/null && [ -d "$clean/.claude/ship/add-run" ]'
+check "an archive that is not committed keeps the pack" '! sweep done >/dev/null && [ -d "$clean/.claude/ship/done" ]'
+check "a link is never followed" '! sweep add-link >/dev/null && [ -f "$tmp/outside/file" ] && [ -L "$clean/.claude/ship/add-link" ]'
+check "a path is not a change-id" '! sweep ../worktrees >/dev/null && ! sweep "add-done/../add-open" >/dev/null && ! sweep "" >/dev/null && [ -d "$clean/.claude/ship/add-open" ]'
+check "no argument is a usage error" '! sweep 2>/dev/null'
+out=$(sweep --list)
+check "--list removes nothing" 'printf "%s" "$out" | grep -q "would remove: .claude/ship/add-done" && [ -d "$clean/.claude/ship/add-done" ]'
+check "an archived change loses its pack" 'sweep add-done >/dev/null && [ ! -e "$clean/.claude/ship/add-done" ]'
+check "--all takes only the archived ones" 'sweep --all >/dev/null && [ ! -e "$clean/.claude/ship/add-late" ] && [ -d "$clean/.claude/ship/add-open" ] && [ -d "$clean/.claude/ship/add-wt" ]'
 
 # --- stop-doc-push.sh
 touch "$proj/.claude/.doc-push-pending"

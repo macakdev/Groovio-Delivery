@@ -37,6 +37,7 @@ Python scripts run as `python3 -I <plugin root>/scripts/<name>.py`. `-I` keeps t
 | [`heavy-gate.py`](heavy-gate.md) | Hook: refuses a heavy command outside a slot |
 | [`worktree-gate.py`](worktree-gate.md) | Hook: keeps a worker inside its worktree and pack |
 | [`ship-reap.sh`](ship-reap.md) | Stops servers and browsers a dead worker left behind |
+| [`ship-clean.sh`](ship-clean.md) | Removes the context pack of an archived change, and nothing else |
 | [`wave-preflight.sh`](wave-preflight.md) | Checks the project and the allow rules before a wave |
 
 ## Hooks of the automatic mode

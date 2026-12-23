@@ -1,6 +1,6 @@
 # mark-archive.sh
 
-> After a Bash command with `openspec archive`, leaves a marker file so the Stop hook runs a silent `/doc-push`.
+> After a Bash command that archived a change of the project, leaves a marker file so the Stop hook runs a silent `/doc-push`.
 
 | | |
 |---|---|
@@ -21,8 +21,10 @@ It has no options, prints nothing and returns nothing to Claude Code. It always 
 
 ## How it decides
 
-- The command text must contain `openspec archive`. Nothing else is looked at: not the exit code, not whether the archive happened.
 - The project is `$CLAUDE_PROJECT_DIR`, else the input's `cwd`, else the current directory. Its `CLAUDE.md` must have a line starting with `Product doc:`; otherwise nothing happens.
+- The command must really run `openspec archive`. [`heavy-gate.py --archives`](heavy-gate.md) reads it as the shell does: chains, `npx`, loops, `bash -c` and what follows a here-document count; the words in a commit message, a search or a here-document do not.
+- A change named literally must be archived: its folder `openspec/changes/archive/<date>-<id>` exists in the project, in the folder the command ran in or in `.claude/worktrees/<id>`. So a failed archive, or one in another project, leaves no marker.
+- A change that cannot be told (a variable, a command the parser gives up on) leaves the marker. A needless push finds nothing to do; a missed one would leave the doc behind.
 - Then it creates `.claude/` if needed and touches `.claude/.doc-push-pending`. `init` adds that file to `.gitignore`.
 
 ## Output

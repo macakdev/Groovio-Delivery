@@ -15,6 +15,8 @@ key the hook does nothing. When the command cannot be parsed it is let through.
     heavy-gate.py                  the hook (stdin: hook JSON)
     heavy-gate.py --test CMD ...   how the project's `heavy` treats each command: `refused` / `allowed`
     heavy-gate.py --pattern        the project's `heavy` regex on stdout; exit 1 when there is none
+    heavy-gate.py --archives       the changes a shell line on stdin archives, one per line (`?`: cannot be told);
+                                   for mark-archive.sh, which shares the parser
 """
 import json
 import os
@@ -98,6 +100,49 @@ def offending(command, pattern, depth=0):
     return None
 
 
+SHELL_WORDS = {'do', 'then', 'else', 'elif', 'if', 'while', 'until', '!', '{'}
+HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1([^\n]*)\n.*?^[ \t]*\2[ \t]*$", re.S | re.M)
+
+
+def archive_target(words):
+    """What `openspec archive` in one simple command archives: a change-id, `?` when it cannot be told
+    (a variable, no name), None when the command is something else."""
+    words = strip_prefix(words)
+    while words and words[0] in SHELL_WORDS:
+        words = strip_prefix(words[1:])
+    if words and words[0] in ('npx', 'bunx', 'pnpx'):
+        words = words[1:]
+        while words and words[0].startswith('-'):
+            words = words[1:]
+    if len(words) < 2 or os.path.basename(words[0]) != 'openspec' or words[1] != 'archive':
+        return None
+    if '--help' in words or '-h' in words:
+        return None
+    for w in words[2:]:
+        if w and set(w) <= set('<>&0123456789') and set(w) & set('<>'):
+            break
+        if not w.startswith('-'):
+            return w if re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', w) else '?'
+    return '?'
+
+
+def archives(command, depth=0):
+    """Every `openspec archive` a shell line runs, as archive_target() names them. A command that cannot be
+    parsed counts as one (`?`)."""
+    segs = segments(HEREDOC.sub(r' \3', command))
+    if segs is None:
+        return ['?']
+    out = []
+    for words in segs:
+        target = archive_target(words)
+        if target:
+            out.append(target)
+        for i, w in enumerate(words[:-2]):
+            if os.path.basename(w) in ('bash', 'sh', 'zsh') and words[i + 1] == '-c' and depth < 3:
+                out += archives(words[i + 2], depth + 1)
+    return out
+
+
 def test(commands):
     """`heavy-gate.py --test CMD …`: how the project's `heavy` treats each command (for /init and /upgrade)."""
     pattern = heavy_pattern(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
@@ -113,6 +158,9 @@ def test(commands):
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == '--test':
         return test(sys.argv[2:])
+    if sys.argv[1:] == ['--archives']:
+        print('\n'.join(archives(sys.stdin.read())))
+        return 0
     if len(sys.argv) == 2 and sys.argv[1] == '--pattern':
         pattern = heavy_pattern(os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
         if not pattern:

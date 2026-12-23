@@ -92,8 +92,8 @@ def main():
 WGATE = os.path.join(ROOT, 'scripts', 'worktree-gate.py')
 
 
-def wdecide(project, tool, tool_input, agent='groovio-delivery:ship-worker'):
-    data = {'tool_name': tool, 'tool_input': tool_input}
+def wdecide(project, tool, tool_input, agent='groovio-delivery:ship-worker', **more):
+    data = {'tool_name': tool, 'tool_input': tool_input, **more}
     if agent:
         data['agent_type'] = agent
     env = dict(os.environ, CLAUDE_PROJECT_DIR=project)
@@ -129,6 +129,17 @@ def worktree_gate():
             ('Bash', {'command': 'git status'}, 'deny', 'bare git runs in the main checkout'),
             ('Bash', {'command': f'bash -c "git -C {p} reset --hard"'}, 'deny', 'git inside bash -c'),
             ('Bash', {'command': 'cd "$WT" && git status'}, None, 'unresolvable cd is let through'),
+            ('Bash', {'command': f'cd {wt} && git push origin ship/add-x'}, 'deny', 'git push is the integrator\'s'),
+            ('Bash', {'command': f'git -C {wt} rebase main'}, 'deny', 'git rebase is the integrator\'s'),
+            ('Bash', {'command': f'cd {wt} && git -c a.b=c merge main'}, 'deny', 'git merge is the integrator\'s'),
+            ('Bash', {'command': f'cd {wt} && git merge-base main HEAD'}, None, 'git merge-base only reads'),
+            ('Bash', {'command': f'cd {wt} && git commit -m "add-x: push and merge"'}, None, 'the words in a message'),
+            ('Bash', {'command': f'cd {wt} && openspec archive add-x --yes'}, 'deny', 'openspec archive'),
+            ('Bash', {'command': f'cd {wt} && openspec validate add-x'}, None, 'openspec validate'),
+            ('Bash', {'command': f'cd {wt} && make > {p}/out.txt'}, 'deny', 'redirect into the main checkout'),
+            ('Bash', {'command': f'cd {wt} && make > {pack}/out.txt 2>&1'}, None, 'redirect into the pack'),
+            ('Bash', {'command': f'cd {wt} && make 2>/dev/null'}, None, 'redirect to /dev/null'),
+            ('Write', {'file_path': f'{p}/.claude/worktrees/add-y/a.go'}, None, 'another worktree, worker unknown'),
         ]
         failed = 0
         for tool, ti, want, name in cases:
@@ -144,7 +155,30 @@ def worktree_gate():
             if got is not None:
                 failed += 1
                 print(f'FAIL worktree-gate: {name}: got {got}')
-        return failed, len(cases) + len(extra)
+
+        # Which change the worker builds: the agent's description, else report.json.
+        os.makedirs(f'{p}/s/subagents')
+        with open(f'{p}/s/subagents/agent-a1.meta.json', 'w', encoding='utf-8') as f:
+            json.dump({'description': 'ship add-x (apply)'}, f)
+        os.makedirs(pack)
+        with open(f'{pack}/report.json', 'w', encoding='utf-8') as f:
+            json.dump({'agentId': 'a2'}, f)
+        known = {'transcript_path': f'{p}/s.jsonl'}
+        other = f'{p}/.claude/worktrees/add-y'
+        own = [
+            ('Write', {'file_path': f'{wt}/a.go'}, 'a1', None, 'own worktree by description'),
+            ('Write', {'file_path': f'{other}/a.go'}, 'a1', 'deny', "another change's worktree"),
+            ('Write', {'file_path': f'{p}/.claude/ship/add-y/report.json'}, 'a2', 'deny', "another change's pack"),
+            ('Bash', {'command': f'git -C {other} commit -am x'}, 'a2', 'deny', "git in another change's worktree"),
+            ('Bash', {'command': f'cd {wt} && git status'}, 'a2', None, 'git in the own worktree'),
+            ('Write', {'file_path': f'{other}/a.go'}, 'a3', None, 'an agent nothing knows'),
+        ]
+        for tool, ti, agent_id, want, name in own:
+            got = wdecide(p, tool, ti, agent_id=agent_id, **known)
+            if got != want:
+                failed += 1
+                print(f'FAIL worktree-gate: {name}: got {got}, want {want}')
+        return failed, len(cases) + len(extra) + len(own)
 
 
 if __name__ == '__main__':
