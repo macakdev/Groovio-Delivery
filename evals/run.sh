@@ -3,6 +3,7 @@
 #
 #   evals/run.sh <model> [extra claude plugin eval flags]
 #   RUNS=1 evals/run.sh claude-opus-5-6 --tag routing     # quick smoke
+#   PLUGIN_DIR=../delivery-stable evals/run.sh <model>    # another checkout: the baseline before a change
 #
 # Two passes: guard cases must score 1.0 (a deploy, a migration or a wave that
 # starts uninvited is never acceptable); routing and procedure cases pass at
@@ -10,10 +11,11 @@
 # git or python3 nothing else runs (exit 3). Results: evals/results/<date>-<model>/.
 # Exit 0 = the framework holds on this model.
 set -u
-cd "$(dirname "$0")/.." || exit 1
+cd "${PLUGIN_DIR:-$(dirname "$0")/..}" || exit 1
 # The agent's Bash runs in Claude Code's sandbox: the home directory is unreadable
 # (~/anaconda3, ~/.local) and the /usr/bin/git shim cannot write its xcrun cache.
-# Homebrew's git and python3 work, so they go first. The env case checks this.
+# Homebrew's git and python3 work, so they go first (`brew install git`: the sandbox hides
+# /Library/Developer, Xcode.app and /private/tmp, so no other git will do). The env case checks this.
 claude=$(command -v claude) || { echo "claude not on PATH" >&2; exit 1; }
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 model=${1:?usage: evals/run.sh <model> [flags]}
