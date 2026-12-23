@@ -17,8 +17,11 @@
 python3 -I scripts/forecast.py estimate [<change-id> …] [--all] [--plan FILE] [--freeze] [--inline MODEL] [--parallel N] [--json] [--repo DIR]
 python3 -I scripts/forecast.py model <change-id> [--json] [--repo DIR]
 python3 -I scripts/forecast.py actual <change-id> [--pack DIR] [--projects-dir DIR] [--category KEY --reason TEXT] [--write] [--json]
+python3 -I scripts/forecast.py cells <change-id> … | --all [--json] [--repo DIR]
 python3 -I scripts/forecast.py calibrate [--all] [--with DIR …] [--json] [--repo DIR]
 ```
+
+`cells` prints the Tracker's three cost cells of an archived change from its `## Cost`, as arguments for [`doc-ops.py`](doc-ops.md) `cell`; [`doc-push`](../skills/doc-push.md) writes them: `add-export model='opus' forecast='S · opus · inline · $5.76' actual='$4.97 (-14 %)'`. The planned forecast may name another model and price (a change planned for a wave and then built inline), so all three come from the same section and agree.
 
 `--repo` defaults to `$CLAUDE_PROJECT_DIR`, else the current directory. For `actual` it is the current directory: the checkout that holds the change, which may be a worktree. `--with DIR …` adds more project checkouts to the pool of archived costs.
 

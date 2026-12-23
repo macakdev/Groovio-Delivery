@@ -88,7 +88,7 @@ An example of the block, as it goes into the change's `design.md` and is archive
 python3 -I scripts/forecast.py actual add-export --category rework --reason "<one sentence>" --write
 ```
 
-Without them `--write` refuses (exit 1). After the archive, [`doc-push`](skills/doc-push.md) writes the Tracker's `Actual` cell from the block, `$<usd> (<±n %>, <category>)`, when the Tracker has that column. The `Shipped` block shows `forecast $<low>–<high> · actual $… (inside | above | below, category) · <tokens>M tok`.
+Without them `--write` refuses (exit 1). After the archive, [`doc-push`](skills/doc-push.md) writes the Tracker's cost cells from the block, when the Tracker has those columns: `Model` (what built it), `Forecast` (the frozen one) and `Actual`, `$<usd> (<±n %>, <category>)`. The `Shipped` block shows `forecast $<low>–<high> · actual $… (inside | above | below, category) · <tokens>M tok`.
 
 ## Calibration
 

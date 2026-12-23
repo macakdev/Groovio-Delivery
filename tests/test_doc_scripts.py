@@ -929,6 +929,36 @@ class Forecast(unittest.TestCase):
         self.assertEqual((t['changes'], t['rounds'], t['criticalPath']), (3, 2, ['add-sync', 'spike-cache']))
         self.assertAlmostEqual(t['usd'], 2.88 + 7.2 + 7.2)          # export visible; sync and spike on opus
 
+    def test_cells_of_an_archived_change_agree(self):
+        # planned for a sonnet wave, built inline on opus: the row must not keep the planned forecast
+        self.write('product/05.2-Tracker.md', '''# Tracker
+
+| Change-id | Capability | R | Depends on | Status | Commit | Date | Wave | Boards | Model | Forecast | Actual |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `add-export` | export | R-002 | – | archived | – | – | 2 | – | – | S · sonnet · $2.22 | – |
+''')
+        self.write('openspec/changes/archive/2026-12-21-add-export/design.md', '''# Design
+
+## Cost
+
+- forecast: S (format) · opus · inline · visible · $5.76 · 13.8M tok (priors)
+- actual: $4.97 · 10.8M tok · inline · opus×1 · workers 0 · reviewers 1 · calls 62 · end ctx 90k
+- variance: -14 % (ok)
+- category: gate
+- reason: One gate.
+''')
+        rc, out, err = self.fc('cells', 'add-export', '--repo', self.repo)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.strip(), "add-export model='opus' forecast='S (format) · opus · inline · $5.76' "
+                                      "actual='$4.97 (-14 %, gate)'")
+        c = json.loads(self.fc('cells', '--all', '--json', '--repo', self.repo)[1])['add-export']
+        rc, out, err = run('doc-ops.py', '--repo', self.repo, 'cell', 'tracker', 'add-export',
+                           *(f'{k}={v}' for k, v in c.items()), env=self.env())
+        self.assertEqual(rc, 0, out + err)
+        self.assertIn('| opus | S (format) · opus · inline · $5.76 | $4.97 (-14 %, gate) |',
+                      slurp(os.path.join(self.repo, 'product', '05.2-Tracker.md')))
+        self.assertEqual(self.fc('cells', 'add-sync', '--repo', self.repo)[0], 2)   # nothing archived under that id
+
     def test_freeze_is_never_rewritten(self):
         rc, out, err = self.fc('estimate', 'add-export', '--freeze', '--repo', self.repo)
         self.assertEqual(rc, 0, err)

@@ -20,6 +20,8 @@ All notable changes to groovio-delivery. Versions follow [semantic versioning](h
 - `usage.py --roles` splits the price of a project's sessions into the main thread by lane, workers, reviewers and other agents, and gives the price of one archived change with its main thread. In seven of nine measured projects the main thread is more than half of the price, which the per-worker numbers never showed. `/delivery-retro` prints it.
 - Three optional keys for the main thread, off unless you set them: `ship.models.review`, `ship.models.integrator` and `ship.fresh_session`. They are for trying one at a time, with `--roles` before and after; there is no measured saving yet.
 
+- **The Tracker's cost columns agree.** A change planned for a sonnet wave and then built inline on opus kept its planned `Forecast` and an empty `Model`, next to a percentage measured against another forecast ($2.22 planned, $4.97 actual, "−14 %"). After the archive `/doc-push` now writes all three cells from the change's `## Cost` with the new `forecast.py cells`: the model that built it, the forecast frozen at the claim, and the actual cost. Rows archived earlier stay as they are; `forecast.py cells --all` prints what they should say.
+
 **Hooks act on what a command does**
 
 - `ship-clean.sh` deletes the context pack of an archived change and nothing else: an open change, an unknown id or a path is refused. The integrator and `/doc-push` used `rm -rf`, which many projects rightly deny, and a denied call took the state stamp and the commit with it.

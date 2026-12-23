@@ -6,6 +6,7 @@
     forecast.py model <change-id> [--json] [--repo DIR]
     forecast.py actual <change-id> [--pack DIR] [--projects-dir DIR] [--json] [--repo DIR]
                        [--category KEY --reason TEXT] [--write]
+    forecast.py cells <change-id> … | --all [--json] [--repo DIR]
     forecast.py calibrate [--all] [--with DIR …] [--json] [--repo DIR]
 
 estimate: what a change will cost at API price (USD) and in raw tokens, before it is built. Inputs: the
@@ -34,6 +35,10 @@ session that built it), against the frozen forecast, with the facts that explain
 inside the forecast's range. Beyond the variance threshold (`ship.forecast.variance`, default 100 %:
 above double or below half of the forecast) the model names a category and one sentence; `--write` then writes the `## Cost` section into openspec/changes/<id>/design.md, before
 archive. Categories: scope, rework, gate, restart, context, model, estimate, env, other.
+
+cells: the Tracker's `Model`, `Forecast` and `Actual` cells of an archived change, from its `## Cost`:
+the model that built it, the forecast frozen at the claim (the planned one may name another model or
+price) and the actual cost with its difference from that forecast. As arguments for `doc-ops.py cell`.
 
 calibrate: forecast accuracy from the `## Cost` sections of archived changes: per bucket the median,
 p25 and p75 of the actual price, the share of changes inside their forecast's range, the bias and the
@@ -165,6 +170,7 @@ def parse_cost(text):
             'forecast': float(f.group('usd')), 'forecastTok': float(f.group('tok')) * 1e6,
             'usd': float(a.group(1)), 'tok': float(a.group(2)) * 1e6,
             'actualModel': am.most_common(1)[0][0] if am else f.group('model'),
+            'models': ', '.join(sorted(am)) or f.group('model'),
             'category': cat.group(1) if cat and cat.group(1) not in lib.NONE else '',
             'reason': reason.group(1).strip() if reason and reason.group(1).strip() not in lib.NONE else ''}
 
@@ -504,6 +510,36 @@ def write_cost(design, block):
         f.write(text)
 
 
+def cost_cells(c):
+    """The Tracker's three cost cells of an archived change, all from the same section, so they agree."""
+    tag = f' ({c["tag"]})' if c['tag'] else ''
+    mode = ' · inline' if c['mode'] == 'inline' else ''
+    pct = round((c['usd'] / c['forecast'] - 1) * 100) if c['forecast'] else 0
+    cat = f', {c["category"]}' if c['category'] else ''
+    return {'model': c['models'], 'forecast': f'{c["size"]}{tag} · {c["model"]}{mode} · ${c["forecast"]:.2f}',
+            'actual': f'${c["usd"]:.2f} ({pct:+d} %{cat})'}
+
+
+def cmd_cells(a, ship):
+    costs = {c['change']: c for c in archive_costs(a.repo)}
+    ids = a.ids or (sorted(costs) if a.all else [])
+    if not ids:
+        print('forecast: cells needs a change-id, or --all', file=sys.stderr)
+        return 2
+    out = {i: cost_cells(costs[i]) for i in ids if i in costs}
+    for i in ids:
+        if i not in costs:
+            print(f'forecast: no archived change {i} with a ## Cost section', file=sys.stderr)
+    if a.json:
+        json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
+        print()
+    else:
+        for i, c in out.items():
+            # single quotes: a `$` in double quotes would be a variable to the shell
+            print(f'{i} ' + ' '.join(f"{k}='{v}'" for k, v in c.items()))
+    return 0 if out else 2
+
+
 def cmd_actual(a, ship):
     cid = a.ids[0] if a.ids else None
     if not cid:
@@ -616,7 +652,7 @@ def cmd_calibrate(a, ship):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('command', choices=('estimate', 'model', 'actual', 'calibrate'))
+    ap.add_argument('command', choices=('estimate', 'model', 'actual', 'cells', 'calibrate'))
     ap.add_argument('ids', nargs='*')
     ap.add_argument('--repo', help='default: the project ($CLAUDE_PROJECT_DIR); for actual, the current '
                                    'directory (the checkout that holds the change, a worktree too)')
@@ -636,7 +672,7 @@ def main(argv):
     if not a.repo:
         a.repo = os.getcwd() if a.command == 'actual' else (os.environ.get('CLAUDE_PROJECT_DIR') or os.getcwd())
     ship = lib.ship(a.repo) or {}
-    return {'estimate': cmd_estimate, 'model': cmd_model, 'actual': cmd_actual,
+    return {'estimate': cmd_estimate, 'model': cmd_model, 'actual': cmd_actual, 'cells': cmd_cells,
             'calibrate': cmd_calibrate}[a.command](a, ship)
 
 

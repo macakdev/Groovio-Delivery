@@ -78,8 +78,8 @@ The three cost columns are optional. A doc from [`init`](skills/init.md) or [`ge
 
 | Column | Written by | Holds |
 |---|---|---|
-| `Model` | You | Empty (`–`) lets the router choose the workers' model; `sonnet` or `opus` overrides it for that change |
-| `Forecast` | The lane that plans the change ([`doc-sync`](skills/doc-sync.md), [`readiness`](skills/readiness.md), [`genesis`](skills/genesis.md)) | `<size> · <model> · $<usd>`, e.g. `M · sonnet · $3.00` |
+| `Model` | You | Empty (`–`) lets the router choose the workers' model; `sonnet` or `opus` overrides it for that change. After the archive [`doc-push`](skills/doc-push.md) writes the model that built it |
+| `Forecast` | The lane that plans the change ([`doc-sync`](skills/doc-sync.md), [`readiness`](skills/readiness.md), [`genesis`](skills/genesis.md)) | `<size> · <model> · $<usd>`, e.g. `M · sonnet · $3.00`. After the archive [`doc-push`](skills/doc-push.md) replaces it with the forecast frozen at the claim, e.g. `M · opus · inline · $9.00` |
 | `Actual` | [`doc-push`](skills/doc-push.md), after the archive | `$<usd> (<±n %>, <category>)`, from the change's `## Cost` |
 
 The actual cost is measured against the forecast frozen when the change was claimed, never against a later edit of the cell. See [Cost](cost.md).
