@@ -51,12 +51,14 @@ Do not review style, naming or architecture taste, and do not ask for more tests
   "findings": [
     {"severity": "blocker | note", "where": "Sources/UI/ExportView.swift:42 | out/ui/export.png | brief: Done when",
      "what": "one or two sentences: what is wrong, as the user would meet it",
-     "fix": "what would resolve it, or the question for the user"}
+     "fix": "what would resolve it, or the question for the user",
+     "user": true}
   ]
 }
 ```
 
-- `pass`: no blocker. Notes, if any, are for the user's `review` row.
+- `user`, on every note: `true` only when the user has something to confirm, reword or decide: behaviour or a look that differs from the brief or the board, a requirement whose words no longer fit, a decision that is theirs. `false` for the rest: code, tests and their coverage, timing, how something was measured, what a later change will do. Only `true` notes reach the user's Inbox; all of them are archived with the change (`## Review notes`).
+- `pass`: no blocker.
 - `fix`: blockers the builder can resolve.
 - `ask`: at least one blocker is a decision only the user can make (step 4, step 5).
 

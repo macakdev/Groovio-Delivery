@@ -6,7 +6,7 @@
 |---|---|
 | Kind | Subagent |
 | Spawned by | [`ship-change`](../skills/ship-change.md) (its Review step) and the integrator of [`ship-wave`](../skills/ship-wave.md) and `/ship-change all` (the [`ship`](../skills/ship.md) skill), when `change-check.py` says `review: required`. Always with the description `review <change-id>`: that is how [`usage.py`](../scripts/usage.md) counts its cost for the change. |
-| Model | `ship.models.review` when set, else the session's model. The agent file has no `model:` line. |
+| Model | `ship.models.review` when set, else opus in a wave with `ship.models.integrator`, else the session's model. The agent file has no `model:` line. |
 | Tools | The agent file has no `tools:` line. |
 | Gets | `change`, `checkout` (the worktree or the main checkout), `pack`, `base`, `plugin`, `lang` |
 | Writes | Only `<pack>/review.json` |
@@ -28,6 +28,8 @@ A change needs a review when it is visible (it names boards, touches `ship.ui.pa
 6. **Left open:** "not run" lines, TODOs in changed code, a ticked task whose work is not in the diff.
 
 At most five findings, the worst first. No style, naming or architecture taste. Before writing a blocker it reopens the exact lines and tries to prove it wrong, because a false blocker costs a whole fix round. A blocker names a `file:line` or an image path and the brief line it breaks.
+
+Every note says whether you have something to do about it (`user`): `true` for behaviour or a look that differs from the brief or the board, words of a requirement that no longer fit, or a decision that is yours; `false` for code, tests, timing and measurements. Only the first kind reaches your Inbox.
 
 After a fix it looks only at what changed since the `head` it reviewed, checks each blocker again and rewrites `review.json`.
 
@@ -66,7 +68,7 @@ These rules are in the agent's prompt. [`worktree-gate.py`](../scripts/worktree-
 
 | Verdict | Meaning | Then |
 |---|---|---|
-| `pass` | No blocker | The change may be archived. Notes go into the change's `review` row. |
+| `pass` | No blocker | The change may be archived. Its notes go into `design.md` › `## Review notes` (`change-check.py --notes`) and are archived with it; those with `"user": true` also into the change's `review` row. |
 | `fix` | Blockers the builder can resolve | The builder fixes them and sends the fix back for another look. |
 | `ask` | At least one blocker only you can decide | A gate for this change, with the reviewer's question. |
 

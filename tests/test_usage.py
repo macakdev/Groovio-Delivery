@@ -95,6 +95,49 @@ class Usage(unittest.TestCase):
         self.assertEqual(o['tok'], 11_100_500)
         self.assertIsNone(o['window'])                                  # the integrator never counts
 
+    def test_roles_add_up_to_the_session(self):
+        for name in ('2026-11-19-add-x', '2026-11-20-add-z', '2026-11-01-add-old'):
+            os.makedirs(os.path.join(self.repo, 'openspec', 'changes', 'archive', name))
+        enc = ''.join(c if c.isalnum() else '-' for c in os.path.realpath(self.repo))
+        sess = os.path.join(self.pdir, enc, 's3')
+        os.makedirs(os.path.join(sess, 'subagents'))
+
+        def typed(ts, text):
+            return json.dumps({'type': 'user', 'timestamp': ts, 'message': {'content': text}})
+
+        def skill(ts, name, mid):
+            d = json.loads(call(ts, 'claude-opus-5-5', mid, inp=100))
+            d['message']['content'] = [{'type': 'tool_use', 'name': 'Skill', 'input': {'skill': name}}]
+            return json.dumps(d)
+        self.write(os.path.join(self.pdir, enc, 's3.jsonl'), [
+            call('2026-11-20T08:00:00Z', 'claude-opus-5-5', 'n0', inp=100),                       # no lane yet
+            typed('2026-11-20T08:01:00Z', '<command-name>/groovio-delivery:ship-wave</command-name>'),
+            call('2026-11-20T08:02:00Z', 'claude-opus-5-5', 'n1', inp=300),
+            skill('2026-11-20T08:03:00Z', 'groovio-delivery:doc-push', 'n2'),                     # inside the wave
+            typed('2026-11-20T08:04:00Z', '<command-name>/clear</command-name>'),                 # not a lane
+            skill('2026-11-20T08:05:00Z', 'groovio-delivery:decide', 'n3'),
+            json.dumps({'type': 'cost-state', 'totalCostUSD': 0.012})])                           # 1200 units: 1e-5 each
+        self.agent(sess, 'b1', {'agentType': 'groovio-delivery:ship-reviewer', 'description': 'Re-review add-x screens'},
+                   [call('2026-11-20T08:06:00Z', 'claude-opus-5-5', 'n4', inp=400)])
+        self.agent(sess, 'b2', {'agentType': 'Explore', 'description': 'find it'},
+                   [call('2026-11-20T08:07:00Z', 'claude-opus-5-5', 'n5', inp=200)])
+        args = [sys.executable, '-I', SCRIPT, '--repo', self.repo, '--projects-dir', self.pdir, '--since', '2026-11-15']
+        o = json.loads(subprocess.run(args + ['--roles', '--json'], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual({k: v['calls'] for k, v in o['lanes'].items()}, {'none': 3, 'ship-wave': 2, 'decide': 1})
+        self.assertEqual({k: v['calls'] for k, v in o['roles'].items()},
+                         {'main': 6, 'workers': 3, 'reviewers': 2, 'other agents': 1})
+        self.assertEqual(list(o['agents']), ['Explore'])
+        # nothing is lost and nothing counts twice: the roles are the sessions' price
+        self.assertAlmostEqual(o['usd'], sum(v['usd'] for v in o['roles'].values()))
+        self.assertAlmostEqual(o['usd'], sum(d['usd'] for d in self.run_json()['days'].values()))
+        self.assertAlmostEqual(o['roles']['main']['usd'], sum(v['usd'] for v in o['lanes'].values()))
+        self.assertEqual(o['archived'], 2)
+        self.assertAlmostEqual(o['perChange']['withMainThread'] - o['perChange']['agents'], 0.004 / 2)
+        text = subprocess.run(args + ['--roles'], capture_output=True, text=True, check=True).stdout
+        self.assertIn('2 changes archived: $', text)
+        # a reviewer whose description only mentions the change counts for it
+        self.assertEqual(self.run_json()['changes']['add-x']['reviewers'], 2)
+
     def test_days_and_peak(self):
         d = self.run_json()['days']
         total = 1000 + 600_000 + 2_500_000 + 500 + 25   # the integrator's duplicate line counts once

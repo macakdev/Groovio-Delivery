@@ -26,7 +26,7 @@ python3 -I scripts/retro.py [--repo DIR] [--since YYYY-MM-DD] [--sessions DIR] [
 
 ## What it reads, and what it does not
 
-- Only the main sessions: the `*.jsonl` files directly in the project's transcript folder. Subagent lines (`isSidechain`) are skipped, and so are sessions started in worktrees (their transcripts live in other folders). The workers are most of the spend: [`usage.py`](usage.md) measures them, and the lane runs both.
+- Only the main sessions: the `*.jsonl` files directly in the project's transcript folder. Subagent lines (`isSidechain`) are skipped, and so are sessions started in worktrees (their transcripts live in other folders). [`usage.py`](usage.md) measures the workers and, with `--roles`, the whole price; the lane runs both.
 - The transcript folder name is the project's path with every character other than a letter or digit replaced by `-`. The path as given and the resolved one (through a symlink) are both tried; the first folder that exists is read.
 
 ## How it counts

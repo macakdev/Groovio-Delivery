@@ -60,7 +60,9 @@ What [`worktree-gate.py`](../scripts/worktree-gate.md) enforces. It is a PreTool
 
 | Refused | Detail |
 |---|---|
-| A file write outside the allowed roots | Edit, Write, MultiEdit or NotebookEdit of an absolute path not under `.claude/worktrees/` or `.claude/ship/` of the project |
+| A file write outside its own worktree and pack | Edit, Write, MultiEdit or NotebookEdit of an absolute path not under `.claude/worktrees/<id>/` or `.claude/ship/<id>/` of its own change; another change's folders are refused too |
+| The integrator's steps | `git push`, `git merge`, `git rebase`, `openspec archive`, wherever they run |
+| A redirect into the main checkout | `> file` or `>> file` with an absolute path there, or in another change's worktree or pack |
 | `CLAUDE.md` or the Markdown doc inside a worktree | Edit, Write, MultiEdit or NotebookEdit of the worktree's copy of `CLAUDE.md` or of the folder the `Product doc:` line names |
 | `cd` outside the roots | `cd <absolute path>` to anywhere else |
 | `git -C` outside the roots | `git -C <absolute path>` to anywhere else |
@@ -70,9 +72,9 @@ It follows `bash -c '…'` up to three levels deep. It lets through what it cann
 
 What the hook does not catch, so only the prompt holds it:
 
-- The roots are the whole `.claude/worktrees/` and `.claude/ship/` folders, not the worker's own `<id>`. Staying out of another worker's worktree is a prompt rule.
-- A shell command that writes `CLAUDE.md` or the doc folder.
-- `git switch`, `merge`, `rebase`, `push`, `openspec archive` inside the worktree.
+- Which change is the worker's own, when neither its description nor a pack's `report.json` says it: then every worktree and pack is allowed.
+- A shell command that writes `CLAUDE.md` or the doc folder of its worktree, and a file written by a program (`tee`, `cp`, a script) or through a variable.
+- `git switch` or `checkout` of another branch and `git worktree` inside the worktree.
 - Stopping other processes.
 
 ## Output

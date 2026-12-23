@@ -4,12 +4,20 @@
 
 ## Where the money goes
 
-In a wave, the [`ship-worker`](agents/ship-worker.md) subagents are most of the spend. Two decisions keep them cheap:
+Measure it, it differs by how you work: `python3 -I scripts/usage.py --roles` splits the price of a project's sessions into the main thread (by lane), workers, reviewers and other agents ([`usage.py`](scripts/usage.md)). In seven of nine measured projects the main thread took more than half of it, because its context is large and is read again on every call. What keeps it down: waves instead of inline builds, `/clear` between lanes, and `ship.fresh_session` for long waves ([Configuration](configuration.md)).
+
+For the [`ship-worker`](agents/ship-worker.md) subagents two decisions keep the price down:
 
 - **Two workers per change.** The first proposes and stops; a fresh one applies. The proposing context never grows into the build.
 - **The expensive model only where it pays.** The model router (below) gives workers `ship.models.default` (default `sonnet`) unless the change is a spike or its brief's Size line carries one of five tags. A new package or dependency does not qualify, and neither does "it feels big". Measured in 2026-11, the median opus change cost $17.88 against $3.43 for sonnet over the same weeks (partly because opus got the bigger changes).
 
-The reviewer runs on `ship.models.review` when set, else the session's model. [`ba-critic`](agents/ba-critic.md) and [`genesis-critic`](agents/genesis-critic.md) always run on opus; the four genesis researchers and [`readiness-auditor`](agents/readiness-auditor.md) on sonnet.
+For the main thread there are three optional keys, none on by default. Try one at a time and compare `--roles` before and after:
+
+- `ship.models.review: opus`: the reviewer on Opus whatever the session runs. It is a small part of the price and the last look before the archive.
+- `ship.models.integrator: sonnet`: the wave stops before it claims anything when your session runs another model, and says how to switch. The integrator rebases, runs checks and writes the doc; workers and the reviewer keep their own models.
+- `ship.fresh_session: true`: one wave per session. The context does not grow from wave to wave; the doc, git and the packs carry everything over.
+
+The reviewer runs on `ship.models.review` when set, else on opus when `ship.models.integrator` is set, else on the session's model. [`ba-critic`](agents/ba-critic.md) and [`genesis-critic`](agents/genesis-critic.md) always run on opus; the four genesis researchers and [`readiness-auditor`](agents/readiness-auditor.md) on sonnet.
 
 ## The model router
 
@@ -35,7 +43,7 @@ Before a change is built, [`forecast.py`](scripts/forecast.md) `estimate` says w
 Where the price comes from:
 
 - **Priors**, until there is history. They come from measured changes: the 60 changes shipped by sonnet workers between 2026-11-24 and 2026-12-22 had p25 $1.41, median $2.38, p75 $3.43 and p90 $5.19.
-- **Calibration**, once there is. Every archived change keeps its real cost in a `## Cost` section (below). As soon as five archived changes share a bucket (size, model, mode, visible; the mode is `wave` for workers or `inline` for a `/ship-change` in the session's model, and the two never mix), the forecast takes that bucket's median and its p25–p75 as the range: first from this project, then pooled with every other project that has the plugin installed.
+- **Calibration**, once there is. Every archived change keeps its real cost in a `## Cost` section (below). As soon as five archived changes share a bucket (size, model, mode, visible; the mode is `wave` for workers or `inline` for a `/ship-change` in the session's model, and the two never mix), the forecast takes that bucket's median and its p25–p75 as the range (until 20 changes never narrower than the priors' band, ×0.55 to ×1.6): first from this project, then pooled with every other project that has the plugin installed.
 
 The forecast appears in several places:
 
@@ -63,13 +71,16 @@ An example of the block, as it goes into the change's `design.md` and is archive
 ## Cost
 
 - forecast: M · sonnet · visible · $2.88 · 8.1M tok (priors)
-- actual: $4.10 · 11.5M tok · wave · sonnet×2 · workers 2 · reviewers 1 · calls 212 · end ctx 96k
-- variance: +42 % (over)
+- range: $1.58–4.61 (above)
+- actual: $6.10 · 17.1M tok · wave · sonnet×2 · workers 2 · reviewers 1 · calls 312 · end ctx 96k
+- variance: +112 % (over)
 - category: rework
 - reason: the reviewer found the empty state missing, one fix round.
 ```
 
-**Variance.** Within `ship.forecast.variance` (default 30 %) of the forecast, the block is written as it is. Beyond it, over or under, the archive needs a category and one sentence in the project's language, written from the facts and what the run saw, never a guess:
+**Range.** A forecast is a range, not a price: about half of the changes land inside it (47 of 85 archived changes in six projects). The `range:` line says whether this one did. A miss by itself needs no explanation.
+
+**Variance.** Between half and double of the forecast (`ship.forecast.variance`, default 100 %; the same factor both ways) the block is written as it is. Outside it the archive needs a category and one sentence in the project's language, written from the facts and what the run saw, never a guess:
 
 `scope`, `rework`, `gate`, `restart`, `context`, `model`, `estimate`, `env`, `other`
 
@@ -77,12 +88,13 @@ An example of the block, as it goes into the change's `design.md` and is archive
 python3 -I scripts/forecast.py actual add-export --category rework --reason "<one sentence>" --write
 ```
 
-Without them `--write` refuses (exit 1). After the archive, [`doc-push`](skills/doc-push.md) writes the Tracker's `Actual` cell from the block, `$<usd> (<±n %>, <category>)`, when the Tracker has that column. The `Shipped` block shows `forecast $… · actual $… (±n %, category | within the forecast) · <tokens>M tok`.
+Without them `--write` refuses (exit 1). After the archive, [`doc-push`](skills/doc-push.md) writes the Tracker's `Actual` cell from the block, `$<usd> (<±n %>, <category>)`, when the Tracker has that column. The `Shipped` block shows `forecast $<low>–<high> · actual $… (inside | above | below, category) · <tokens>M tok`.
 
 ## Calibration
 
 `forecast.py calibrate` reads the `## Cost` sections of the archived changes (with `--all`, of every project with the plugin installed) and prints:
 
+- how many changes landed inside their forecast's range (a section from before 1.3 has no range and is measured against today's band);
 - the bias (are forecasts too low or too high on average) and the mean absolute error;
 - per bucket of size, model and visible: how many changes, the median, p25 and p75 of the actual price, the bias, and whether the bucket is used yet (five or more) or the priors still are;
 - the categories of the differences, with example reasons.

@@ -8,6 +8,9 @@
     usage.py --change <id> [--repo <project>] [--projects-dir <dir>] [--json]
         what one change cost so far: its workers and reviewers, or, for a change built inline by
         /ship-change, the main sessions that worked on it between its claim and its archive
+    usage.py --roles [--repo <project>] [--since YYYY-MM-DD] [--projects-dir <dir>] [--json]
+        where the whole price went: the main thread by lane, the workers, the reviewers and the other
+        agents; and what one archived change cost with its share of the main thread
 
 Reads ~/.claude/projects/<encoded repo path>/ and <encoded repo path>--*/ (worktree sessions), the path
 as given and resolved (the main sessions and their
@@ -29,6 +32,12 @@ the project's main transcripts between the claim commit (`chore: doc-pull … <i
 inside that window. Another session of the same project working on the same change in that
 window would count too; the integrator of a wave is never counted (a change with workers is
 measured by its workers and reviewers only).
+
+--roles: every call of the project's sessions belongs to exactly one role, so the roles add up to what the
+sessions cost. A main-thread call belongs to the lane started last before it in its session (a typed
+/groovio-delivery:<lane> or a Skill call); the skills a lane loads on its way (doc-sync, ship, project-docs,
+doc-push) do not start one. Before the first lane it is `none`. The price of a build is the ship lanes' main thread,
+the workers and the reviewers over the changes archived in the period (openspec/changes/archive).
 
 Weight is the list price of a call in units of one input token of the current Opus, from the
 table PRICES (by model and version; an unknown model counts as Opus, a synthetic message as 0).
@@ -180,9 +189,33 @@ def sessions(repo, projects_dir):
         yield main, per_file
 
 
+def archived_since(repo, since):
+    """The changes archived on or after `since`, from the dated folders of openspec/changes/archive."""
+    out = []
+    for path in glob.glob(os.path.join(repo, 'openspec', 'changes', 'archive', '*')):
+        m = re.fullmatch(r'(\d{4}-\d{2}-\d{2})-(.+)', os.path.basename(path))
+        if m and m.group(1) >= since:
+            out.append(m.group(2))
+    return sorted(out)
+
+
+def known_changes(repo):
+    open_ = {os.path.basename(p) for p in glob.glob(os.path.join(repo, 'openspec', 'changes', '*'))} - {'archive'}
+    return open_ | set(archived_since(repo, ''))
+
+
+def reviewed(words, known):
+    """The change a reviewer's description names: `review <id>`, or any known change-id in it (`Re-review <id> UI`)."""
+    for w in words:
+        if w.strip('`:,.') in known:
+            return w.strip('`:,.')
+    return words[1] if len(words) > 1 and words[0].lower() == 'review' else None
+
+
 def collect(repo, projects_dir, since, read=None):
     """Per change its workers and reviewers, and every call. `read`: what `sessions` gave, when the caller has it."""
     changes = collections.defaultdict(new_change)
+    known = known_changes(repo)
     everything, agents = [], []
     for main, per_file in read if read is not None else sessions(repo, projects_dir):
         for f, rows_all in per_file.items():
@@ -208,8 +241,8 @@ def collect(repo, projects_dir, since, read=None):
             c['usd'] += sum(r['usd'] for r in rows)
             c['tok'] += sum(r['tok'] for r in rows)
             c['est'] = c['est'] or est
-        elif kind.endswith('ship-reviewer') and len(words) > 1 and words[0].lower() == 'review':
-            c = changes[words[1]]
+        elif kind.endswith('ship-reviewer') and reviewed(words, known):
+            c = changes[reviewed(words, known)]
             c['reviewers'] += 1
             for k in ('w', 'usd', 'tok'):
                 c['review'][k] += sum(r[k] for r in rows)
@@ -323,6 +356,103 @@ def window_usage(projects_dir, hours, now=None):
     return usd, w
 
 
+PLUGIN = 'groovio-delivery'
+NOT_LANES = {'doc-sync', 'ship', 'project-docs', 'doc-push'}   # loaded inside a lane; doc-push also runs from a hook
+SHIP_LANES = {'ship-change', 'ship-wave'}
+COMMAND = re.compile(r'<command-name>/?(?:' + PLUGIN + r':)?([a-z][a-z-]*)</command-name>')
+
+
+def lane_names():
+    skills = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skills')
+    return {n for n in os.listdir(skills) if os.path.isfile(os.path.join(skills, n, 'SKILL.md'))} - NOT_LANES
+
+
+def lane_starts(path, lanes):
+    """[(timestamp, lane)] of a main transcript, in the order they were started."""
+    out = []
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        for line in fh:
+            if '<command-name>' not in line and '"Skill"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            content = (d.get('message') or {}).get('content') if isinstance(d.get('message'), dict) else None
+            name = None
+            if d.get('type') == 'user':
+                texts = [content] if isinstance(content, str) else \
+                    [b.get('text') or '' for b in content or [] if isinstance(b, dict) and b.get('type') == 'text']
+                m = next((m for m in map(COMMAND.search, texts) if m), None)
+                name = m.group(1) if m else None
+            elif d.get('type') == 'assistant':
+                for b in content if isinstance(content, list) else []:
+                    if isinstance(b, dict) and b.get('type') == 'tool_use' and b.get('name') == 'Skill':
+                        plugin, _, skill = str((b.get('input') or {}).get('skill') or '').rpartition(':')
+                        name = skill if plugin == PLUGIN else name
+            if name in lanes and d.get('timestamp'):
+                out.append((d['timestamp'], name))
+    return sorted(out, key=lambda x: x[0])
+
+
+def roles(repo, projects_dir, since):
+    """Where the price of the project's sessions went: {role: {usd, calls, …}}, the main thread by lane."""
+    new = lambda: {'usd': 0.0, 'calls': 0, 'tok': 0}
+    out, lanes, agents = collections.defaultdict(new), collections.defaultdict(new), collections.defaultdict(new)
+    names, est = lane_names(), False
+
+    def add(bucket, r):
+        bucket['usd'] += r['usd']
+        bucket['calls'] += 1
+        bucket['tok'] += r['tok']
+
+    for main, per_file in sessions(repo, projects_dir):
+        for f, rows in per_file.items():
+            rows = sorted((r for r in rows if r['ts'][:10] >= since), key=lambda r: r['ts'])
+            if not rows:
+                continue
+            est = est or any(r.get('est') for r in rows)
+            if f == main:
+                starts, i, lane = lane_starts(f, names), 0, 'none'
+                for r in rows:
+                    while i < len(starts) and starts[i][0] <= r['ts']:
+                        lane = starts[i][1]
+                        i += 1
+                    add(out['main'], r)
+                    add(lanes[lane], r)
+                continue
+            kind = str((agent_meta(f) or {}).get('agentType') or '?').split(':')[-1]
+            role = {'ship-worker': 'workers', 'ship-reviewer': 'reviewers'}.get(kind, 'other agents')
+            for r in rows:
+                add(out[role], r)
+                if role == 'other agents':
+                    add(agents[kind], r)
+    done = archived_since(repo, since)
+    build = sum(out[k]['usd'] for k in ('workers', 'reviewers') if k in out)
+    ship = sum(v['usd'] for k, v in lanes.items() if k in SHIP_LANES)
+    return {'since': since, 'usd': sum(v['usd'] for v in out.values()), 'usdEstimated': est, 'roles': dict(out),
+            'lanes': dict(lanes), 'agents': dict(agents), 'archived': len(done),
+            'perChange': {'agents': build / len(done), 'withMainThread': (build + ship) / len(done)} if done else None}
+
+
+def print_roles(o):
+    total = o['usd'] or 1
+    print(f'since {o["since"]}: ${o["usd"]:.2f} at API price' + (' (part of it estimated)' if o['usdEstimated'] else ''))
+
+    def table(rows, indent=''):
+        for k, v in sorted(rows.items(), key=lambda kv: -kv[1]['usd']):
+            print(f'{indent + k:24} {v["usd"]:8.2f} {100 * v["usd"] / total:4.0f} %  {v["calls"]:6d} calls')
+    for role, v in sorted(o['roles'].items(), key=lambda kv: -kv[1]['usd']):
+        table({role: v})
+        table({'main': o['lanes'], 'other agents': o['agents']}.get(role, {}), '  ')
+    if o['perChange']:
+        p = o['perChange']
+        print(f'{o["archived"]} changes archived: ${p["agents"]:.2f} each for workers and reviewers, '
+              f'${p["withMainThread"]:.2f} with the main thread of {" and ".join(sorted(SHIP_LANES))}')
+    else:
+        print('no change archived in this period')
+
+
 def session_cost(path):
     """The last totalCostUSD a session wrote (cumulative), or 0."""
     usd = 0.0
@@ -369,7 +499,17 @@ def main(argv):
                     help='only the last N hours (default 5), every project of the account; one line')
     ap.add_argument('--budget', type=float, help='with --window: USD at API price; exit 1 when reached')
     ap.add_argument('--change', help='what one change cost so far (workers and reviewers, or inline)')
+    ap.add_argument('--roles', action='store_true', help='where the price went: main thread by lane, workers, '
+                                                         'reviewers, other agents')
     a = ap.parse_args(argv)
+    if a.roles:
+        o = roles(a.repo, a.projects_dir, a.since)
+        if a.json:
+            json.dump(o, sys.stdout, indent=1)
+            print()
+        else:
+            print_roles(o)
+        return 0
     if a.change:
         o = change_actual(a.repo, a.projects_dir, a.change)
         if a.json:

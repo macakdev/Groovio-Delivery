@@ -36,6 +36,7 @@
     "evidence": "Evidence",
     "no_board": "No board",
     "agent_decisions": "Agent decisions",
+    "review_notes": "Review notes",
     "verification": "Verification",
     "for_claude_md": "For CLAUDE.md",
     "deviations": "Deviations"

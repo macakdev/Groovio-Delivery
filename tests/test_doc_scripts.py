@@ -2,6 +2,7 @@
 preflight.py, change-check.py and groovio_lib.py. Run: python3 -I tests/test_doc_scripts.py"""
 import base64
 import http.client
+import importlib.util
 import json
 import os
 import re
@@ -624,6 +625,24 @@ class ChangeCheck(Project):
         self.assertEqual(rc, 1)
         self.assertIn('the code changed after the review', out)
 
+    def test_review_notes_outlive_the_pack(self):
+        path = ('openspec', 'changes', 'add-export', 'design.md')
+        before = slurp(self.repo, *path)
+        self.assertIn('nothing written', self.check('--notes')[1])
+        note = lambda what, **kw: dict({'severity': 'note', 'where': 'a.swift:1', 'what': what}, **kw)
+        self.write('.claude/ship/add-export/review.json', json.dumps({'verdict': 'pass', 'findings': [
+            note('test not run on a slow\nmachine', user=False), note('the board has two buttons, the app one', user=True),
+            note('an older reviewer says no flag'), {'severity': 'blocker', 'what': 'fixed'}]}))
+        rc, out, err = self.check('--notes')
+        self.assertEqual(rc, 0, err)
+        self.assertIn('notes: 3 written to design.md, 2 for the user', out)
+        want = (before + '\n## Poznámky recenzie\n\n- user · a.swift:1 · the board has two buttons, the app one\n'
+                '- user · a.swift:1 · an older reviewer says no flag\n- a.swift:1 · test not run on a slow machine\n')
+        self.assertEqual(slurp(self.repo, *path), want)
+        self.check('--notes')
+        self.assertEqual(slurp(self.repo, *path), want)              # written once, replaced after a second pass
+        self.assertNotIn('something was not run', self.check('--final')[1])   # a note is not the builder's claim
+
     def test_open_check_is_red_for_a_visible_change(self):
         base = 'openspec/changes/add-export/'
         self.write(base + 'design.md', slurp(self.repo, base, 'design.md')
@@ -877,6 +896,15 @@ class Forecast(unittest.TestCase):
         self.assertAlmostEqual(e['usd'], 5.04)                      # 1.4 × 3 × 1.2
         self.assertEqual(self.fc('model', 'add-export', '--repo', self.repo)[1].strip(), 'opus (protocol)')
 
+    def test_reason_only_beyond_double_or_half(self):
+        spec = importlib.util.spec_from_file_location('forecast', os.path.join(ROOT, 'scripts', 'forecast.py'))
+        f = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(f)
+        limit = f.threshold({})
+        self.assertEqual([f.beyond(x, 2.0, limit) for x in (0.9, 1.0, 2.8, 4.0, 4.1)], ['under', 'ok', 'ok', 'ok', 'over'])
+        self.assertEqual(f.beyond(2.8, 2.0, f.threshold({'forecast': {'variance': 30}})), 'over')  # the key still rules
+        self.assertEqual(f.threshold({'forecast': {'variance': 'x'}}), limit)
+
     def test_user_model_column_and_mirror(self):
         self.write('product/05.2-Tracker.md', '''# Tracker
 
@@ -933,7 +961,8 @@ class Forecast(unittest.TestCase):
         args = ('actual', 'add-export', '--projects-dir', pdir)
         rc, out, err = self.fc(*args, '--write', cwd=self.repo)
         self.assertEqual(rc, 1, out + err)                          # +212 %: needs a category and a reason
-        self.assertIn('beyond ±30 %', err)
+        self.assertIn('$27.00 is outside $4.32–17.28', err)         # half to double of the forecast
+        self.assertIn('- range: $4.75–13.82 (above)', out)
         self.assertIn('- forecast: M · opus · inline · visible · $8.64', out)
         self.assertIn('- variance: +212 % (over)', out)
         self.assertIn('tasks: 2/2 (planned 2 at propose)', out)
@@ -941,7 +970,8 @@ class Forecast(unittest.TestCase):
         rc, out, err = self.fc(*args, '--category', 'rework', '--reason', 'Two review rounds.', '--write', cwd=self.repo)
         self.assertEqual(rc, 0, err)
         design = slurp(self.repo, 'openspec', 'changes', 'add-export', 'design.md')
-        self.assertIn('## Cost\n\n- forecast: M · opus · inline · visible · $8.64 · 19.0M tok (priors)\n- actual: $27.00 · '
+        self.assertIn('## Cost\n\n- forecast: M · opus · inline · visible · $8.64 · 19.0M tok (priors)\n'
+                      '- range: $4.75–13.82 (above)\n- actual: $27.00 · '
                       '0.0M tok · inline · opus×1', design)
         self.assertIn('- category: rework\n- reason: Two review rounds.', design)
         # archived, plus five more: the (M, sonnet, not visible) bucket replaces the priors
@@ -957,6 +987,9 @@ class Forecast(unittest.TestCase):
         self.assertEqual((b['n'], b['median'], b['used']), (5, 5.0, True))
         e = json.loads(self.fc('estimate', 'add-sync', '--json', '--repo', self.repo)[1])['changes'][0]
         self.assertEqual((e['usd'], e['source']), (5.0, 'project n=5'))
+        self.assertEqual((e['low'], e['high']), (2.75, 8.0))         # five changes: never narrower than the band
+        # sections without a range line (before 1.3) count against today's band around their $2.50: 3.0 and 4.0 fit
+        self.assertEqual(c['inRange'], 2)
         self.assertEqual(e['tok'], 20_000_000)                       # 4M tok per $ in those changes
         # an inline build never takes the wave's buckets, and the inline run did not touch them
         e = json.loads(self.fc('estimate', 'add-sync', '--inline', 'sonnet', '--json', '--repo', self.repo)[1])['changes'][0]

@@ -30,7 +30,9 @@ This lane only sets the inputs. The procedure is the [`ship`](ship.md) skill's i
 5. **Workers.** Each change gets two [`ship-worker`](../agents/ship-worker.md) subagents, one after the other: one proposes, a fresh one applies. Their model is the router's (`forecast.py model`, see [Cost](../cost.md)). With `ship.budget`, [`usage.py`](../scripts/usage.md) checks the 5-hour window before every spawn, against the cap `/readiness` recorded when there is one.
 6. **Gates.** A worker that stops at a gate is shown to you in the same gate block as `ship-change`; several at once come on [one page](../scripts/decisions.md#the-page) you answer in one go. The others keep running. A gate the brief pre-answers does not stop the worker.
 7. **Integrate, one at a time.** In the order workers finish: rebase, full checks in a slot ([`ship-check.sh`](../scripts/ship-check.md)), evidence and a [`ship-reviewer`](../agents/ship-reviewer.md) where required, the `## Cost` section against the frozen forecast, archive, fast-forward merge, quiet [`doc-push`](doc-push.md), clean-up.
-8. **Next.** With `--until-empty`, each free place is filled with a newly ready change. Otherwise the wave ends when it is integrated.
+8. **Next.** With `--until-empty`, each free place is filled with a newly ready change. Otherwise, and always with `ship.fresh_session: true`, the wave ends when it is integrated; the report then names `/clear` and the command that continues.
+
+With `ship.models.integrator` set, a wave started in a session of another model says so and stops before step 3.
 
 ## Arguments
 
@@ -50,7 +52,7 @@ Words never raise N: "all in parallel" still means `ship.parallel` at a time.
 - No inline `ship-change` running in the main checkout.
 - `.gitignore` lists `.claude/worktrees/` and `.claude/ship/`.
 
-The optional `ship:` keys a wave reads are listed in the [SKILL.md](../../skills/ship-wave/SKILL.md) (`ship.budget` in the [`ship`](../../skills/ship/SKILL.md) skill) and in [Configuration](../configuration.md): `ship.parallel`, `ship.review_limit`, `ship.slots`, `ship.heavy`, `ship.models`, `ship.budget`, the `ship.ui` scope and retry keys, and the `exclusive`, `focus` and `scope` options of `ship.hooks`.
+The optional `ship:` keys a wave reads are listed in the [SKILL.md](../../skills/ship-wave/SKILL.md) (`ship.budget` in the [`ship`](../../skills/ship/SKILL.md) skill) and in [Configuration](../configuration.md): `ship.parallel`, `ship.review_limit`, `ship.slots`, `ship.heavy`, `ship.models`, `ship.fresh_session`, `ship.budget`, the `ship.ui` scope and retry keys, and the `exclusive`, `focus` and `scope` options of `ship.hooks`.
 
 ## Recommended first run
 

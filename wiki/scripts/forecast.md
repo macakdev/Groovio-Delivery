@@ -42,7 +42,7 @@ The price comes from the first source that has at least 5 archived changes in th
 | M | $2.40 | $7.20 |
 | L | $4.50 | $13.50 |
 
-Visible changes ×1.2. The range is ×0.6 to ×1.45 around the price (the p25 and p75 of the same data). Tokens are the price × the measured tokens per dollar of that model (Sonnet about 2.8M, Opus about 2.2M), or the bucket's own ratio once it has data.
+Visible changes ×1.2. The range is ×0.55 to ×1.6 around the price; measured on 85 later archived changes in six projects, 55 % landed inside it. A bucket with its own data gives its p25–p75, never narrower than that band until it has 20 changes. Tokens are the price × the measured tokens per dollar of that model (Sonnet about 2.8M, Opus about 2.2M), or the bucket's own ratio once it has data.
 
 `--all` covers every change that is not archived, rejected or paused, and adds totals: the sum with its range, the critical path, the rounds a wave of `--parallel N` needs, the 5-hour windows at `ship.budget`, and hours from the project's median propose-to-archive time in git. `--plan FILE` takes the changes of a [genesis](../skills/genesis.md) `plan.json` instead of the Tracker.
 
@@ -51,8 +51,8 @@ Visible changes ×1.2. The range is ×0.6 to ×1.45 around the price (the p25 an
 `--freeze` writes `.claude/ship/<id>/forecast.json` once, at the claim. A frozen forecast is never rewritten, so the variance measures the forecast, not a later revision of it.
 
 ```
-add-export: M · sonnet · visible · $2.88 · 8.1M tok (priors) · range $1.73–4.18 · model sonnet (default)
-total: 3 changes ≈ $17.28 ($10.37–25.06) · 39.7M tok · 2 rounds at --parallel 2 · 1 window(s) of $150
+add-export: $1.58–4.61 · M · sonnet · visible · $2.88 · 8.1M tok (priors) · model sonnet (default)
+total: 3 changes ≈ $17.28 ($9.50–27.65) · 39.7M tok · 2 rounds at --parallel 2 · 1 window(s) of $150
 critical path: 2 steps: add-sync → spike-cache
 warning: add-export: the brief has no size line (S, M or L); M assumed
 ```
@@ -76,6 +76,7 @@ What the change cost, from [`usage.py --change`](usage.md): its workers and revi
 ## Cost
 
 - forecast: M · sonnet · visible · $2.88 · 8.1M tok (priors)
+- range: $1.58–4.61 (above)
 - actual: $9.00 · 0.0M tok · inline · sonnet×1 · workers 0 · reviewers 0 · calls 1 · end ctx 1k
 - variance: +212 % (over)
 - category: rework
@@ -86,11 +87,11 @@ facts:
   commits: 1
 ```
 
-Beyond `ship.forecast.variance` (default ±30 %), over or under, `--write` needs `--category` (`scope`, `rework`, `gate`, `restart`, `context`, `model`, `estimate`, `env`, `other`) and `--reason` (one sentence in the project's language, chosen by the lane from the facts). Within the threshold, `--write` writes the section as it is. The section is archived with the change and becomes data for later forecasts.
+Above double or below half of the forecast (`ship.forecast.variance`, default 100 %, the same factor both ways) `--write` needs `--category` (`scope`, `rework`, `gate`, `restart`, `context`, `model`, `estimate`, `env`, `other`) and `--reason` (one sentence in the project's language, chosen by the lane from the facts). Within the threshold, `--write` writes the section as it is. The section is archived with the change and becomes data for later forecasts.
 
 ## calibrate
 
-Reads the `## Cost` sections of this project (`--all`: every installed project) and prints the bias and the mean absolute error of the forecasts. Per bucket it prints the median, p25 and p75 of the actual price, and whether the bucket already replaces the priors. Last come the categories of the differences, with examples of their reasons.
+Reads the `## Cost` sections of this project (`--all`: every installed project) and prints how many changes landed inside their range, the bias and the mean absolute error of the forecasts. Per bucket it prints the median, p25 and p75 of the actual price, and whether the bucket already replaces the priors. Last come the categories of the differences, with examples of their reasons.
 
 ## Exit codes
 

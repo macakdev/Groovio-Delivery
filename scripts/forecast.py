@@ -30,14 +30,14 @@ sonnet in 2026-11, and one project ran 23 of 23 workers on opus before the rule 
 
 actual: what the change cost (usage.py --change: its workers and reviewers, or inline the main
 session that built it), against the frozen forecast, with the facts that explain a difference
-(workers beyond two, gates, reviewer, tasks and files planned against done). Over the variance
-threshold (`ship.forecast.variance`, default 30 %, both ways) the model names a category and one
-sentence; `--write` then writes the `## Cost` section into openspec/changes/<id>/design.md, before
+(workers beyond two, gates, reviewer, tasks and files planned against done), and whether it fell
+inside the forecast's range. Beyond the variance threshold (`ship.forecast.variance`, default 100 %:
+above double or below half of the forecast) the model names a category and one sentence; `--write` then writes the `## Cost` section into openspec/changes/<id>/design.md, before
 archive. Categories: scope, rework, gate, restart, context, model, estimate, env, other.
 
 calibrate: forecast accuracy from the `## Cost` sections of archived changes: per bucket the median,
-p25 and p75 of the actual price, the bias and the mean absolute error of the forecasts, and the
-categories of the differences with their reasons.
+p25 and p75 of the actual price, the share of changes inside their forecast's range, the bias and the
+mean absolute error of the forecasts, and the categories of the differences with their reasons.
 
 Exit: 0; 1 `actual --write` over the threshold without a category and a reason, or a bad category;
 2 a change or a plan that cannot be read. Standard library only.
@@ -65,10 +65,14 @@ import usage  # noqa: E402
 PRIORS = {'S': 1.4, 'M': 2.4, 'L': 4.5}
 MODEL_FACTOR = {'sonnet': 1.0, 'opus': 3.0, 'fable': 6.0, 'haiku': 0.33}
 VISIBLE_FACTOR = 1.2           # evidence and a reviewer
-BAND = (0.6, 1.45)             # p25 and p75 around the median, from the same 60 changes
+# The range around a forecast from priors. The p25 and p75 of the 60 changes (0.6 and 1.45) held only 44 % of 75
+# later archived changes; this band holds 55 %.
+BAND = (0.55, 1.6)
 # medians of the same data for sonnet and opus; fable and haiku from their price against those
 TOK_PER_USD = {'sonnet': 2.8e6, 'opus': 2.2e6, 'fable': 1.5e6, 'haiku': 8.5e6}
 MIN_BUCKET = 5
+WIDE_BUCKET = 20               # below this many changes the range is never narrower than BAND
+VARIANCE = 100.0               # %, `ship.forecast.variance`: beyond double or half a change says why
 TAGS = ('spike', 'protocol', 'format', 'journal', 'performance')
 CATEGORIES = ('scope', 'rework', 'gate', 'restart', 'context', 'model', 'estimate', 'env', 'other')
 DONE = {'archived', 'rejected', 'paused', 'other'}
@@ -90,9 +94,23 @@ def models_cfg(ship):
 def threshold(ship):
     f = ship.get('forecast') if isinstance(ship.get('forecast'), dict) else {}
     try:
-        return float(f.get('variance', 30))
+        limit = float(f.get('variance', VARIANCE))
     except (TypeError, ValueError):
-        return 30.0
+        return VARIANCE
+    return limit if limit > 0 else VARIANCE
+
+
+def beyond(usd, forecast, limit):
+    """`over`, `under` or `ok`: the actual price against the forecast, the same factor both ways
+    (limit 100 %: above double or below half)."""
+    if not forecast:
+        return 'ok'
+    factor = 1 + limit / 100
+    return 'over' if usd > forecast * factor else 'under' if usd < forecast / factor else 'ok'
+
+
+def in_range(usd, low, high):
+    return 'below' if usd < low else 'above' if usd > high else 'inside'
 
 
 def route_model(change, ship):
@@ -114,6 +132,7 @@ COST_RE = {
                            r'(?P<inline>\s*·\s*inline)?(?P<visible>\s*·\s*visible)?\s*·\s*\$(?P<usd>[\d.]+)'
                            r'\s*·\s*(?P<tok>[\d.]+)M tok', re.M),
     'actual': re.compile(r'^- actual:\s*\$([\d.]+)\s*·\s*([\d.]+)M tok(.*)$', re.M),
+    'range': re.compile(r'^- range:\s*\$([\d.]+)–([\d.]+)', re.M),
     'category': re.compile(r'^- category:\s*(\S+)', re.M),
     'reason': re.compile(r'^- reason:\s*(.+)$', re.M),
 }
@@ -137,7 +156,11 @@ def parse_cost(text):
     # how it was built: the actual line says it (`· wave ·` / `· inline ·`), else the forecast line
     m = re.match(r'\s*·\s*(wave|inline)\b', rest)
     mode = m.group(1) if m else ('inline' if f.group('inline') else 'wave')
-    return {'size': f.group('size'), 'tag': f.group('tag') or '', 'model': f.group('model'),
+    # a section from before 1.3 has no range line: today's band around its forecast
+    r = COST_RE['range'].search(body)
+    usd = float(f.group('usd'))
+    low, high = (float(r.group(1)), float(r.group(2))) if r else (usd * BAND[0], usd * BAND[1])
+    return {'low': low, 'high': high,'size': f.group('size'), 'tag': f.group('tag') or '', 'model': f.group('model'),
             'visible': bool(f.group('visible')), 'mode': mode,
             'forecast': float(f.group('usd')), 'forecastTok': float(f.group('tok')) * 1e6,
             'usd': float(a.group(1)), 'tok': float(a.group(2)) * 1e6,
@@ -219,6 +242,8 @@ def estimate(change, ship, own, pooled, inline=None):
                  and (not exact or r['visible'] == visible)]
             if len(b) >= MIN_BUCKET:
                 med, lo, hi, tpu = bucket_stats(b)
+                if len(b) < WIDE_BUCKET:  # a handful of changes does not know its own spread yet
+                    lo, hi = min(lo, med * BAND[0]), max(hi, med * BAND[1])
                 factor = 1.0 if exact else (VISIBLE_FACTOR if visible else 1 / VISIBLE_FACTOR) ** 0.5
                 return dict(base, usd=round(med * factor, 2), low=round(lo * factor, 2), high=round(hi * factor, 2),
                             tok=round(med * factor * tpu), source=f'{label} n={len(b)}'), warn
@@ -374,7 +399,7 @@ def cmd_estimate(a, ship):
         print()
         return 0
     for e in est.values():
-        print(f'{e["change"]}: {forecast_line(e)} · range ${e["low"]:.2f}–{e["high"]:.2f} · model {e["model"]} '
+        print(f'{e["change"]}: ${e["low"]:.2f}–{e["high"]:.2f} · {forecast_line(e)} · model {e["model"]} '
               f'({e["modelReason"]})')
     if tot:
         line = (f'total: {tot["changes"]} changes ≈ ${tot["usd"]:.2f} (${tot["low"]:.2f}–{tot["high"]:.2f}) · '
@@ -458,6 +483,7 @@ def cost_block(e, act, variance, verdict, category, reason):
     return '\n'.join([
         '## Cost', '',
         f'- forecast: {forecast_line(e)}',
+        f'- range: ${e["low"]:.2f}–{e["high"]:.2f} ({in_range(act["usd"], e["low"], e["high"])})',
         f'- actual: ${act["usd"]:.2f} · {act["tok"] / 1e6:.1f}M tok · {act["mode"]} · {models} · workers '
         f'{act["workers"]} · reviewers {act["reviewers"]} · calls {act["calls"]} · end ctx {act["endctx"] // 1000}k',
         f'- variance: {variance:+.0f} % ({verdict})',
@@ -498,9 +524,12 @@ def cmd_actual(a, ship):
         inline = max(act['models'], key=act['models'].get) if act['mode'] == 'inline' and act['models'] else None
         e, _ = estimate(c, ship, *history(main, pool), inline=inline)
         note = 'the forecast was not frozen at the claim; this one is computed now'
+    e.setdefault('low', e['usd'] * BAND[0])
+    e.setdefault('high', e['usd'] * BAND[1])
     variance = (act['usd'] / e['usd'] - 1) * 100 if e['usd'] else 0.0
     limit = threshold(ship)
-    verdict = 'over' if variance > limit else 'under' if variance < -limit else 'ok'
+    verdict = beyond(act['usd'], e['usd'], limit)
+    allowed = f'${e["usd"] / (1 + limit / 100):.2f}–{e["usd"] * (1 + limit / 100):.2f}'
     base = ship.get('base') or 'main'
     fx = facts(top, cid, base, pack)
     if act['extraWorkers']:
@@ -512,7 +541,7 @@ def cmd_actual(a, ship):
     block = cost_block(e, act, variance, verdict, a.category, a.reason)
     if a.json:
         json.dump({'forecast': e, 'actual': act, 'variance': round(variance, 1), 'verdict': verdict,
-                   'threshold': limit, 'facts': fx, 'needsReason': needs, 'note': note, 'block': block},
+                   'threshold': limit, 'range': in_range(act['usd'], e['low'], e['high']), 'facts': fx, 'needsReason': needs, 'note': note, 'block': block},
                   sys.stdout, indent=1)
         print()
     else:
@@ -524,7 +553,7 @@ def cmd_actual(a, ship):
             print('note: ' + note)
     if a.write:
         if needs:
-            print(f'needs: the variance is {variance:+.0f} %, beyond ±{limit:g} %: rerun with --category <'
+            print(f'needs: ${act["usd"]:.2f} is outside {allowed} (ship.forecast.variance {limit:g} %): rerun with --category <'
                   + '|'.join(CATEGORIES) + '> --reason "<one sentence, in the project\'s language>" --write',
                   file=sys.stderr)
             return 1
@@ -532,7 +561,7 @@ def cmd_actual(a, ship):
         write_cost(design, block)
         print(f'written: ## Cost → {design}')
     elif needs:
-        print(f'needs: a category and a reason (beyond ±{limit:g} %), then --write')
+        print(f'needs: a category and a reason (outside {allowed}), then --write')
     return 0
 
 
@@ -554,6 +583,7 @@ def cmd_calibrate(a, ship):
         if r['category']:
             cats[r['category']].append(f'{r["repo"]}/{r["change"]}: {r["reason"]}')
     out = {'changes': len(rows), 'projects': sorted({r['repo'] for r in rows}),
+           'inRange': sum(in_range(r['usd'], r['low'], r['high']) == 'inside' for r in rows),
            'bias': round(statistics.mean(errs) * 100, 1) if errs else None,
            'mape': round(statistics.mean(abs(x) for x in errs) * 100, 1) if errs else None,
            'buckets': [], 'categories': {k: {'n': len(v), 'examples': v[:3]} for k, v in
@@ -571,6 +601,7 @@ def cmd_calibrate(a, ship):
         print()
         return 0
     print(f'{out["changes"]} changes with ## Cost in {len(out["projects"])} project(s); '
+          f'{out["inRange"]} inside their range ({100 * out["inRange"] / len(rows):.0f} %); '
           f'bias {out["bias"]:+.0f} %, mean absolute error {out["mape"]:.0f} %')
     print('size model  mode    visible   n  median    p25    p75   bias  used')
     for b in out['buckets']:

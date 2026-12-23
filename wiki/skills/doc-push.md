@@ -39,7 +39,7 @@ Not for reading what changed in the doc: that is [`doc-pull`](doc-pull.md). Not 
 | An Architecture section the change made untrue | A note in the `review` row; the prose itself is never rewritten |
 | UI built without a board or unlike it | A row in Design › Deviations and a note in the `review` row |
 | `## Verification` agreed for after the archive | One `verify` row per change |
-| The reviewer's notes (`review.json`, severity `note`) | Shortened into the `review` row. The pack is removed last, after the commit, by [`ship-clean.sh`](../scripts/ship-clean.md) |
+| `## Review notes` in the change's `design.md` | The lines marked `user`, one clause each in the `review` row; the others stay in the archive. The pack is removed last, after the commit, by [`ship-clean.sh`](../scripts/ship-clean.md) |
 | A fact learned during the change | A Knowledge line with `Verified on <date>` and its source |
 | A commit with `Delivery: fix` | `Doc:` trailers replace criterion words; `Board:` trailers add a row to Design › Deviations. Nothing goes to the Inbox. |
 | Other commits without a change-id | Refactors, tests, tooling, docs and `chore:` → nothing. Anything else → one `review` row for the whole push: wrap it into a change, or fixes without a record? |
@@ -48,7 +48,7 @@ Journal › Releases is never written here; only [`release`](release.md) writes 
 
 ## Silent mode
 
-The push never asks and never waits. Whatever needs your judgement goes into ONE Inbox row per change, Kind `review`, Status `to review`, its text starting `From CLI: <change-id>:`. A change with nothing to check gets no row. You go through these rows later, in chat or in the doc.
+The push never asks and never waits. Whatever needs your judgement goes into ONE Inbox row per change, Kind `review`, Status `to review`, its text starting `From CLI: <change-id>:`. Each item is one clause that starts with what you do: reword, accept, redraw or keep, fix or leave. Test results, measurements and how something was built stay in the archived `design.md`. A change with nothing to check gets no row. You go through these rows later, in chat or in the doc.
 
 ## The two backends
 

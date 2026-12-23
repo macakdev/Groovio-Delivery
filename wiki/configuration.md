@@ -120,10 +120,12 @@ See [A shared machine](shared-machine.md).
 | `models` | Worker and reviewer models (below) |
 | `models.default` | The worker model. Default `sonnet`. |
 | `models.heavy` | The model for a `spike-*` change and for a brief whose Size line carries the tag `spike`, `protocol`, `format`, `journal` or `performance`. Default `opus`. |
-| `models.review` | The reviewer's model. Default: the session's model. |
+| `models.review` | The reviewer's model. Default: the session's model; `opus` when `models.integrator` is set. |
+| `models.integrator` | The model a wave's integrator (your session) should run on. When the session runs another one, `/ship-wave` says so and stops before it claims anything; you switch with `/model`. Optional, not set by default. |
+| `fresh_session` | `true`: one wave per session, also with `--until-empty`. After the claimed wave is integrated the run ends with `/clear` and the command that continues. Optional, off by default. |
 | `budget` | USD at API price per 5 hours, across the account. No worker is spawned past it. |
 | `forecast` | Settings of the cost forecast (below) |
-| `forecast.variance` | Percent. How far a change's actual cost may differ from its frozen forecast, over or under, before the archive needs a category and one sentence of reason in its `## Cost` section. Default 30. |
+| `forecast.variance` | Percent. How far a change's actual cost may differ from its frozen forecast before the archive needs a category and one sentence of reason in its `## Cost` section. The same factor both ways: 100 means above double or below half. Default 100 (30 until 1.2). |
 
 The model a worker gets is picked by the router, [`forecast.py`](scripts/forecast.md) `model`: the Tracker's `Model` cell when you filled it, else `models.heavy` for a `spike-*` change or a brief whose Size line carries one of the tags `spike`, `protocol`, `format`, `journal`, `performance`, else `models.default`. See [Cost](cost.md).
 
@@ -197,11 +199,13 @@ ship:
   review_limit: 8
   budget: 150
   forecast:
-    variance: 30
+    variance: 100
   models:
     default: sonnet
     heavy: opus
     review: opus
+    integrator: sonnet           # optional
+  fresh_session: true            # optional
   claude_md_budget: 12000
   plugin: <the plugin version>   # written by init and upgrade
 ```

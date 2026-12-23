@@ -29,7 +29,7 @@ A locale file has these groups:
 | Group | Examples (English) |
 |---|---|
 | `tabs` | Map, Inbox, Requirements, Decisions, Tracker, Briefs, Journal |
-| `sections` | Gates, Checks, Verifications, Evidence, Agent decisions, No board |
+| `sections` | Gates, Checks, Verifications, Evidence, Agent decisions, No board, Review notes |
 | `canvas` | Current, Explore, Archive |
 | `columns` | ID, Kind, Status, Change-id, Depends on, Boards |
 | `values` | Tracker states, Inbox kinds and states, requirement and decision states |

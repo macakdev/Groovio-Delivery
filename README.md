@@ -180,7 +180,8 @@ Parallel agents are only useful while your computer keeps up:
 - **Check slots** (`scripts/ship-lock.sh`) live in the git common dir, so every worktree and every session of the repo shares them. `ship.slots` heavy commands run at once, and an exclusive step waits for the machine to itself. Each command gets `SHIP_SLOT` (for its port) and `SHIP_CPUS` (for its worker count).
 - **The heavy-command gate** (`heavy-gate.py`, a PreToolUse hook) refuses any command that matches `ship.heavy` and is not run through a slot. It names the wrapped form instead, so ad-hoc runs queue too.
 - **The reaper** (`ship-reap.sh`) finds servers and browsers a dead worker left behind, by working directory and command line (no process groups, which Claude Code's sandbox refuses).
-- **The worktree gate** (`worktree-gate.py`) keeps a worker's writes, `cd` and `git` inside the worktrees and context packs (`.claude/worktrees/`, `.claude/ship/`), away from the main checkout.
+- **The worktree gate** (`worktree-gate.py`) keeps a worker's writes, `cd` and `git` inside its own worktree and context pack, away from the main checkout and from the other changes, and refuses the integrator's steps (`push`, `merge`, `rebase`, `openspec archive`).
+- **The clean-up** (`ship-clean.sh`) deletes the context pack of an archived change and nothing else: an open change, an unknown id or a path is refused.
 
 ## Seen before archived
 
@@ -198,7 +199,7 @@ A change is visible when it names boards, touches `ship.ui.paths`, or says it ha
 - **Before** (`scripts/forecast.py estimate`): every planned change gets a forecast in dollars at API price and in tokens. It comes from the brief's Size line (S, M, L), the model and whether the change is visible. Until a project has its own history, the priors come from measured changes (60 built by Sonnet workers). After 5 archived changes per bucket (this project's, or pooled from your other projects), the project's own data replaces the priors. A wave's forecast adds the range, the critical path, the rounds and the 5-hour windows at your budget.
 - **Which model** (`forecast.py model`): Sonnet by default. The heavy model goes only to spikes, protocols, file formats, journals and performance budgets, or to whatever you write into the Tracker's `Model` cell. "It's big" is never a reason: an Opus worker cost about 3.5 times a Sonnet one.
 - **During:** with `ship.budget: 150` the integrator runs `usage.py --window --budget 150` before every spawn and starts nothing new at the budget. `/readiness` shows how many such windows the wave needs and agrees the 5-hour cap for that wave with you up front.
-- **After** (`forecast.py actual`): before archive, every change gets a `## Cost` section in its `design.md`: the frozen forecast, what its workers and reviewer really cost (`usage.py --change`), and the variance. Beyond ±30 % either way the lane names a category (scope, rework, gate, restart, context, model, estimate, env) and the reason. The Shipped block and the Tracker's `Actual` column show it. `forecast.py calibrate` and `/delivery-retro` turn the reasons into lessons.
+- **After** (`forecast.py actual`): before archive, every change gets a `## Cost` section in its `design.md`: the frozen forecast, what its workers and reviewer really cost (`usage.py --change`), and whether that fell inside the forecast's range. Above double or below half of the forecast the lane names a category (scope, rework, gate, restart, context, model, estimate, env) and the reason. The Shipped block and the Tracker's `Actual` column show it. `forecast.py calibrate` and `/delivery-retro` turn the reasons into lessons.
 
 ## Configuration
 
@@ -251,8 +252,10 @@ ship:
     default: sonnet
     heavy: opus                    # only spikes, protocols, file formats, journals, perf budgets
     review: opus                   # the reviewer; default: the session's model
+    integrator: sonnet             # optional: a wave stops before claiming when the session runs another model
+  fresh_session: true              # optional: one wave per session, then /clear
   forecast:
-    variance: 30                   # %, either way: beyond it a change's ## Cost names a category and a reason
+    variance: 100                  # %: above double or below half a change's ## Cost names a category and a reason
   claude_md_budget: 12000          # bytes; CLAUDE.md never grows past it
   plugin: 1.2.1                    # written by init and /upgrade
 ```
@@ -267,8 +270,8 @@ The doc hooks act only in a project whose `CLAUDE.md` has a `Product doc:` line.
 |---|---|---|
 | SessionStart | `session-start.sh` | Tells the session the project's language and doc backend, the unsynced commits, the decisions and verifications waiting on you, the router's first lines, workers left running, a `CLAUDE.md` over budget, and first of all whether the project is behind the plugin. |
 | PreToolUse (Bash) | `heavy-gate.py` | Refuses a `ship.heavy` command outside a check slot and names the wrapped form. |
-| PreToolUse (writes, Bash) | `worktree-gate.py` | Inside a `ship-worker` only: refuses writes, `cd` and `git` outside `.claude/worktrees/` and `.claude/ship/`. |
-| PostToolUse (Bash) | `mark-archive.sh` | After `openspec archive`, marks a doc push as pending. |
+| PreToolUse (writes, Bash) | `worktree-gate.py` | Inside a `ship-worker` only: refuses writes, `cd` and `git` outside its own worktree and pack, and `git push`, `merge`, `rebase` and `openspec archive`. |
+| PostToolUse (Bash) | `mark-archive.sh` | After a command that archived a change, marks a doc push as pending. |
 | PostToolUse (Docs export) | `doc-snapshot.py hook` | Claude Doc only: stores an exported tab as Markdown and returns one line instead of the whole tab. |
 | Stop | `stop-doc-push.sh` | With a push pending, keeps Claude going once for a silent `/doc-push`. |
 

@@ -3,6 +3,8 @@
 
     change-check.py <change-id> [--repo DIR] [--pack DIR] [--base BRANCH] [--final]
                     [--visible | --not-visible] [--no-validate]
+    change-check.py <change-id> --notes [--repo DIR] [--pack DIR]
+        no check: the reviewer's notes of review.json go into design.md › `## Review notes`, before archive
 
 Run it in the checkout that holds the change (the main checkout for an inline
 /ship-change, the worktree for a worker or the integrator): --repo defaults to the current directory, not
@@ -64,6 +66,37 @@ def as_list(v):
     return [str(x) for x in v] if isinstance(v, list) else [str(v)]
 
 
+def write_notes(folder, pack, v):
+    """`## Review notes` in design.md from the notes of review.json: the pack is deleted after the archive, the
+    design is archived. A note the user has to act on starts `- user · `: /doc-push puts only those into the
+    change's `review` row. A note without the flag (an older reviewer) counts as the user's."""
+    try:
+        with open(os.path.join(pack, 'review.json'), encoding='utf-8') as f:
+            findings = json.load(f).get('findings') or []
+    except (OSError, ValueError, AttributeError):
+        print(f'notes: no review.json in {pack}, nothing written')
+        return 0
+    path = os.path.join(folder, 'design.md')
+    design = read(path)
+    if design is None:
+        print(f'change-check: {path} does not exist', file=sys.stderr)
+        return 2
+    one_line = lambda s: re.sub(r'\s+', ' ', str(s or '')).strip()
+    notes = [f for f in findings if isinstance(f, dict) and f.get('severity') == 'note' and one_line(f.get('what'))]
+    mine = [f for f in notes if f.get('user') is not False]
+    rest = [f for f in notes if f.get('user') is False]
+    lines = ['- ' + ('user · ' if f in mine else '') + ' · '.join(x for x in (one_line(f.get('where')), one_line(f['what'])) if x)
+             for f in mine + rest]
+    heading = '|'.join(re.escape(x) for x in v.forms('sections', 'review_notes'))
+    design = re.sub(rf'^## (?:{heading})\s*$.*?(?=^## |\Z)', '', design, flags=re.M | re.S).rstrip('\n') + '\n'
+    if lines:
+        design += f'\n## {v.label("sections", "review_notes")}\n\n' + '\n'.join(lines) + '\n'
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(design)
+    print(f'notes: {len(lines)} written to design.md, {len(mine)} for the user')
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('change')
@@ -74,6 +107,7 @@ def main():
     ap.add_argument('--visible', action='store_true')
     ap.add_argument('--not-visible', action='store_true')
     ap.add_argument('--no-validate', action='store_true')
+    ap.add_argument('--notes', action='store_true')
     a = ap.parse_args()
 
     top = lib.top(a.repo)
@@ -86,6 +120,8 @@ def main():
     base = a.base or ship.get('base') or 'main'
     main_top = os.path.dirname(lib.common_dir(top) or os.path.join(top, '.git'))
     pack = a.pack or os.path.join(main_top, '.claude', 'ship', cid)
+    if a.notes:
+        return write_notes(folder, pack, lib.vocab(top))
     red, lines = [], []
 
     def ok(msg):
@@ -221,8 +257,9 @@ def main():
         if gate and not resolved.search(gate.group(1)):
             bad('design.md has an open gate (## Gate without "resolved")')
 
-        # 8. open checks
-        open_lines = [ln.strip() for body in (design, tasks) for ln in body.split('\n') if open_check.search(ln)
+        # 8. open checks (the reviewer's notes are not the builder's claims)
+        own = re.sub(heading('review_notes') + r'.*?(?=^## |\Z)', '', design, flags=re.M | re.S)
+        open_lines = [ln.strip() for body in (own, tasks) for ln in body.split('\n') if open_check.search(ln)
                       and not re.match(r'\s*(#|>)', ln)]
         if open_lines:
             msg = f'{len(open_lines)} lines say that something was not run or not verified: "{open_lines[0][:140]}"'

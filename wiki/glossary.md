@@ -42,7 +42,7 @@
 | **Size** | The brief's `**Size:**` line: S (up to 2 days of AI-first work), M (up to a week) or L (more), with a tag in brackets only for `spike`, `protocol`, `format`, `journal` or `performance`. The forecast's input; the tag decides the model. |
 | **Snapshot** | The doc as local Markdown: a Markdown doc's own files, or a Claude Doc's exported tabs stored by the hook. |
 | **Tracker** | Delivery › Tracker: one row per change with its state, requirements, dependencies and boards. |
-| **Variance** | How far the actual cost is from the frozen forecast, in percent. Beyond `ship.forecast.variance` (default 30 %), over or under, the archive needs a category (`scope`, `rework`, `gate`, `restart`, `context`, `model`, `estimate`, `env`, `other`) and one sentence of reason. |
+| **Variance** | How far the actual cost is from the frozen forecast, in percent. Above double or below half of it (`ship.forecast.variance`, default 100 %) the archive needs a category (`scope`, `rework`, `gate`, `restart`, `context`, `model`, `estimate`, `env`, `other`) and one sentence of reason. |
 | **Verification level** | V1 automatic checks, V2 looking at the result, V3 a device or play, V4 time and real data. |
 | **Visible change** | One you can see: it names boards, says it has no board, or touches `ship.ui.paths`. It needs evidence and a review. |
 | **Wave** | Several ready changes built side by side by workers, integrated one at a time. |

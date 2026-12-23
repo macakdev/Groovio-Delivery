@@ -104,4 +104,4 @@ Once single changes go through cleanly, get the Tracker ready first:
 
 ## Updating the plugin
 
-After an update, [`project-check.py`](scripts/project-check.md) tells each session whether the project is behind. A minor version may ask you to run `/groovio-delivery:upgrade` in each project; a patch never does. A project from before 1.1 gets the Tracker's cost columns and its briefs' Size lines from `/groovio-delivery:readiness`. Restart running sessions after an update: skills and hooks load at session start.
+After an update, [`project-check.py`](scripts/project-check.md) tells each session whether the project is behind. Most updates only give a `notice`, which stops nothing; an `outdated` line means the new version asks something of the project, and `/groovio-delivery:upgrade` does it. A patch never does. A project from before 1.1 gets the Tracker's cost columns and its briefs' Size lines from `/groovio-delivery:readiness`. Restart running sessions after an update: skills and hooks load at session start.

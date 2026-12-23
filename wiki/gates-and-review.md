@@ -63,7 +63,7 @@ Both need a review.
 
 ## The reviewer
 
-[`ship-reviewer`](agents/ship-reviewer.md) runs in a fresh context. It reads the brief, the diff and the evidence, never the builder's reasoning, and writes `review.json` with a verdict. Before it writes a blocker down it reopens it and tries to disprove it, because a false blocker costs a whole fix round. The builder fixes every blocker and sends the fix back until the verdict is `pass`. A blocker the builder believes is wrong goes to you as a gate. `ship.models.review` picks its model.
+[`ship-reviewer`](agents/ship-reviewer.md) runs in a fresh context. It reads the brief, the diff and the evidence, never the builder's reasoning, and writes `review.json` with a verdict. Before it writes a blocker down it reopens it and tries to disprove it, because a false blocker costs a whole fix round. The builder fixes every blocker and sends the fix back until the verdict is `pass`. A blocker the builder believes is wrong goes to you as a gate. `ship.models.review` picks its model. Its notes are archived with the change (`design.md` › `## Review notes`); only those you have to confirm, reword or decide become items of the change's `review` row.
 
 In a wave, open `review` and `verify` rows count against `ship.review_limit`: at that number the wave stops starting new changes until you catch up.
 

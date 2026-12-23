@@ -22,7 +22,7 @@ Not for what to ship next: use [`route`](route.md). Not for cost before a spawn:
 ## What happens
 
 1. [`project-check.py`](../scripts/project-check.md) runs first. If the project is behind the plugin, its lines are printed and the lane goes on.
-2. [`retro.py`](../scripts/retro.md) reads the project's sessions and git history and prints JSON. It writes nothing. [`usage.py`](../scripts/usage.md) adds what the ship workers cost per change and the heaviest 5-hour window per day, because `retro.py` reads only the main sessions and the workers are most of the spend. [`forecast.py`](../scripts/forecast.md) `calibrate` adds how far the forecasts were from the actual costs: bias and mean absolute error, per size and model, and the categories of the differences with their reasons. With `--all` when you ask about every project.
+2. [`retro.py`](../scripts/retro.md) reads the project's sessions and git history and prints JSON. It writes nothing. [`usage.py`](../scripts/usage.md) adds what the ship workers cost per change and the heaviest 5-hour window per day, because `retro.py` reads only the main sessions, and with `--roles` where the whole price went: the main thread by lane, workers, reviewers, and what one archived change cost with its share of the main thread. [`forecast.py`](../scripts/forecast.md) `calibrate` adds how far the forecasts were from the actual costs: the share inside the range, bias and mean absolute error, per size and model, and the categories of the differences with their reasons. With `--all` when you ask about every project.
 3. The router runs (as in [`route`](route.md)), and the Inbox rows are counted per Kind and Status from the mirror.
 4. The numbers are compared with the previous report in the output folder, if there is one.
 5. The report is written in the project's language.
@@ -32,6 +32,7 @@ The commands it runs:
 ```sh
 python3 -I scripts/retro.py --repo <project> --since <date> --samples 3
 python3 -I scripts/usage.py --repo <project> --since <date>
+python3 -I scripts/usage.py --roles --repo <project> --since <date>
 python3 -I scripts/forecast.py calibrate
 ```
 
