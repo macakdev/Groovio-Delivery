@@ -28,7 +28,7 @@ python3 -I scripts/mirror.py [--repo DIR] [--print] [--max-age MINUTES]
 Tabs, columns and values are found under the labels of the project's language (`ship.lang`, see [Languages](../languages.md)), and under the English ones.
 
 - **Changes.** The first Tracker table with a Change-id and a Status column. Each row gives `id`, `capability`, `r` (ranges such as `R-004 to R-006` expanded), `dependsOn`, `state`, `stateLabel`, `wave` and `boards`.
-- **State.** The Status label is turned into a key (`proposed`, `archived`, `at_gate`, …). An empty Status counts as `proposed`. A label it does not know becomes `other`. The label itself stays in `stateLabel`.
+- **State.** The Status label is turned into a key (`proposed`, `archived`, `at_gate`, …). An empty Status counts as `proposed`. A label it does not know becomes `other`, the router leaves the change out, and a `warning:` names the row. The label itself stays in `stateLabel`.
 - **Depends on.** Only change-ids (`a-b` slugs) count. Anything else (an `R-009`, a note) goes into `warnings`.
 - **Boards.** From the Tracker's Boards column. A board title that holds a comma is joined back when Design › Screens knows it. `no board` (in the project's words) means none. A Tracker without a Boards column takes the boards of the requirements the change delivers.
 - **Brief.** `brief` is true when a heading in Delivery › Briefs holds the change-id (in code ticks, or alone). Without a Briefs tab in the snapshot the key is left out.
@@ -36,7 +36,7 @@ Tabs, columns and values are found under the labels of the project's language (`
 - **Cost columns.** When the Tracker has the optional `Model`, `Forecast` or `Actual` column, a filled cell (not `–`) becomes `model`, `forecast` or `actual`, as written. [`forecast.py`](forecast.md) reads `size`, `tag` and `model`; [`route.py`](route.md) sums `forecast`.
 - **Priorities.** `R-NNN` → `P0`–`P3` from Requirements › Overview.
 - **Drawn boards.** Rows of Design › Screens with a File that is not empty and not marked `not drawn`.
-- **Inbox.** Open rows of the Inbox (or of Map, when there is no Inbox tab): `IN-NNN` rows whose Status is not `done` or `rejected`. A `decision` row that cites an `AD-NN` also names the changes that decision lists in Decisions.
+- **Inbox.** Open rows of the Inbox (or of Map, when there is no Inbox tab): `IN-NNN` rows whose Status is not `done` or `rejected`. A Status or Kind it does not know is named in a `warning:`; the row counts as open. A `decision` row that cites an `AD-NN` also names the changes that decision lists in Decisions.
 
 ## Output
 

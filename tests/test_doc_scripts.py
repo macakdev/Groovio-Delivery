@@ -437,6 +437,16 @@ class MirrorAndPack(Project):
         self.assertEqual({k: v['brief'] for k, v in c.items()},
                          {'add-base': False, 'add-export': True, 'add-sync': False, 'add-themes': True})
 
+    def test_unknown_labels_are_named(self):
+        self.assertFalse([w for w in self.mirror()['warnings'] if 'state' in w or 'kind' in w])
+        self.hook('t-tracker', 'Tracker', TRACKER.replace('| návrh | – | – | 3 |', '| odložené do v2 | – | – | 3 |'), rev=6)
+        self.hook('t-mapa', 'Mapa', MAPA.replace('| overenie | Over export', '| hocičo | Over export')
+                  .replace('| AD-03 | nové |', '| AD-03 | čaká |'), rev=6)
+        text = '\n'.join(self.mirror()['warnings'])
+        self.assertIn('add-themes: "Stav" is "odložené do v2", which is not a Tracker state', text)
+        self.assertIn('IN-001: "Stav" is "čaká", which is not an Inbox state', text)
+        self.assertIn('IN-003: "Typ" is "hocičo", which is not an Inbox kind', text)
+
     def test_boards_priorities_inbox(self):
         m = self.mirror()
         self.assertEqual(m['boards'], ['Export.Dialog', 'Export, hotovo'])  # Settings.Themes is not drawn

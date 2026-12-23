@@ -132,6 +132,9 @@ def build(repo):
             mine = [b for r in rs for b in r_boards.get(r, []) if b.lower() not in no_board]
             mine = list(dict.fromkeys(mine))
         label = lib.cell(tracker, row, c_('state'))
+        if label and not v.key('tracker_state', label):
+            warnings.append(f'{cid}: "{v.label("columns", "state")}" is "{label[:60]}", which is not a Tracker state: '
+                            'the router leaves the change out')
         c = {'id': cid, 'capability': lib.cell(tracker, row, c_('capability')), 'r': rs, 'dependsOn': deps,
              'state': v.key('tracker_state', label) or ('proposed' if not label else 'other'), 'stateLabel': label,
              'wave': lib.clean(row[wave_i]) if wave_i is not None and wave_i < len(row) else '',
@@ -164,8 +167,13 @@ def build(repo):
         state = v.key('inbox_state', label)
         if not re.fullmatch(r'IN-\d+', rid) or state in CLOSED:
             continue
+        if not state:
+            warnings.append(f'{rid}: "{v.label("columns", "state")}" is "{label[:60]}", which is not an Inbox state: '
+                            'the row counts as open')
         kind_label = lib.cell(table, row, c_('kind')) if lib.col(table, c_('kind')) is not None else ''
         kind = v.key('inbox_kind', kind_label) or kind_label
+        if kind_label and not v.key('inbox_kind', kind_label):
+            warnings.append(f'{rid}: "{v.label("columns", "kind")}" is "{kind_label[:60]}", which is not an Inbox kind')
         ids = lib.split_list(row[lib.col(table, c_('change_id'))])
         text = lib.cell(table, row, c_('text'))
         if kind == 'decision':
